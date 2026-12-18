@@ -1,117 +1,135 @@
 {
- "rules": {
-  "rooms": {
-   "$room": {
-    ".read": "auth != null",
-    "$uid": {
-     ".write": "auth != null && auth.uid === $uid && !(root.child('bans').child(auth.uid).exists() && root.child('bans').child(auth.uid).child('until').val() > now)"
+  "rules": {
+    "rooms": {
+      "$room": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && !(root.child('bans').child(auth.uid).exists() && root.child('bans').child(auth.uid).child('until').val() > now)"
+        }
+      }
+    },
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "usernames": {
+      ".read": "auth != null",
+      "$name": {
+        ".write": "auth != null && newData.val() === auth.uid && (!data.exists() || data.val() === auth.uid)"
+      }
+    },
+    "profiles": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "friends": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "bans": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email === 'w_dev@players.brickverse.app'"
+    },
+    "kicks": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email === 'w_dev@players.brickverse.app'"
+    },
+    "mutes": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email === 'w_dev@players.brickverse.app'"
+    },
+    "announce": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email === 'w_dev@players.brickverse.app'"
+    },
+    "gifts": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || auth.token.email === 'w_dev@players.brickverse.app')",
+        ".write": "auth != null && (auth.token.email === 'w_dev@players.brickverse.app' || (auth.uid === $uid && !newData.exists()))"
+      }
+    },
+    "official": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email === 'w_dev@players.brickverse.app'"
+    },
+    "games": {
+      "list": {
+        ".read": true,
+        "$id": {
+          ".write": "auth != null && ((!(root.child('bans').child(auth.uid).exists() && root.child('bans').child(auth.uid).child('until').val() > now) && (!data.exists() || data.child('uid').val() === auth.uid)) || auth.token.email === 'w_dev@players.brickverse.app')",
+          ".validate": "newData.hasChildren(['name','uid','updated']) && (newData.child('uid').val() === auth.uid || (data.exists() && newData.child('uid').val() === data.child('uid').val())) && newData.child('name').isString() && newData.child('name').val().length <= 60 && (!newData.child('desc').exists() || (newData.child('desc').isString() && newData.child('desc').val().length <= 500)) && (!newData.child('thumb').exists() || (newData.child('thumb').isString() && newData.child('thumb').val().length < 40000)) && $id.length <= 64 && (!newData.child('banner').exists() || newData.child('banner').isBoolean())"
+        }
+      },
+      "data": {
+        "$id": {
+          ".read": true,
+          ".write": "auth != null && ((!(root.child('bans').child(auth.uid).exists() && root.child('bans').child(auth.uid).child('until').val() > now) && (!data.exists() || data.child('uid').val() === auth.uid)) || auth.token.email === 'w_dev@players.brickverse.app')",
+          ".validate": "newData.hasChildren(['uid','data']) && (newData.child('uid').val() === auth.uid || (data.exists() && newData.child('uid').val() === data.child('uid').val())) && newData.child('data').isString() && newData.child('data').val().length < 4000000"
+        }
+      },
+      "visits": {
+        ".read": true,
+        "$id": {
+          "$k": {
+            ".write": "auth != null && newData.exists() && $id.length <= 64 && $k.length <= 10",
+            ".validate": "newData.isNumber() && newData.val() === (data.exists() ? data.val() : 0) + 1"
+          }
+        }
+      },
+      "banner": {
+        "$id": {
+          ".read": true,
+          ".write": "auth != null && ((!(root.child('bans').child(auth.uid).exists() && root.child('bans').child(auth.uid).child('until').val() > now) && (!data.exists() || data.child('uid').val() === auth.uid)) || auth.token.email === 'w_dev@players.brickverse.app')",
+          ".validate": "newData.hasChildren(['uid','img']) && (newData.child('uid').val() === auth.uid || (data.exists() && newData.child('uid').val() === data.child('uid').val())) && newData.child('img').isString() && newData.child('img').val().beginsWith('data:image/') && newData.child('img').val().length < 200000"
+        }
+      },
+      "flags": {
+        ".read": true,
+        "$id": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && $id.length <= 64",
+            ".validate": "newData.hasChildren(['r','t']) && newData.child('r').isString() && newData.child('r').val().length <= 20 && newData.child('t').isNumber()"
+          }
+        }
+      }
+    },
+    "catalog": {
+      ".read": true,
+      "$id": {
+        ".write": "auth != null && ((!(root.child('bans').child(auth.uid).exists() && root.child('bans').child(auth.uid).child('until').val() > now) && (!data.exists() || data.child('uid').val() === auth.uid)) || auth.token.email === 'w_dev@players.brickverse.app')",
+        ".validate": "newData.hasChildren(['name','uid','kind']) && (newData.child('uid').val() === auth.uid || (data.exists() && newData.child('uid').val() === data.child('uid').val())) && $id.beginsWith('ugc-') && $id.length <= 40 && newData.child('name').isString() && newData.child('name').val().length <= 40 && newData.child('creator').val() !== 'Brickverse' && (!newData.child('img').exists() || (newData.child('img').isString() && newData.child('img').val().length < 120000)) && (!newData.child('price').exists() || (newData.child('price').isNumber() && newData.child('price').val() >= 0 && newData.child('price').val() <= 1000))"
+      }
+    },
+    "toolbox": {
+      "list": {
+        ".read": true,
+        "$id": {
+          ".write": "auth != null && ((!(root.child('bans').child(auth.uid).exists() && root.child('bans').child(auth.uid).child('until').val() > now) && (!data.exists() || data.child('uid').val() === auth.uid)) || auth.token.email === 'w_dev@players.brickverse.app')",
+          ".validate": "newData.hasChildren(['name','uid','updated']) && (newData.child('uid').val() === auth.uid || (data.exists() && newData.child('uid').val() === data.child('uid').val())) && $id.length <= 40 && newData.child('name').isString() && newData.child('name').val().length <= 40 && (!newData.child('thumb').exists() || (newData.child('thumb').isString() && newData.child('thumb').val().length < 40000))"
+        }
+      },
+      "data": {
+        "$id": {
+          ".read": true,
+          ".write": "auth != null && ((!(root.child('bans').child(auth.uid).exists() && root.child('bans').child(auth.uid).child('until').val() > now) && (!data.exists() || data.child('uid').val() === auth.uid)) || auth.token.email === 'w_dev@players.brickverse.app')",
+          ".validate": "newData.hasChildren(['uid','data']) && (newData.child('uid').val() === auth.uid || (data.exists() && newData.child('uid').val() === data.child('uid').val())) && newData.child('data').isString() && newData.child('data').val().length < 1600000"
+        }
+      }
+    },
+    "earnings": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$k": {
+          ".write": "auth != null && ((!data.exists() && newData.exists() && auth.uid !== $uid && !(root.child('bans').child(auth.uid).exists() && root.child('bans').child(auth.uid).child('until').val() > now)) || (auth.uid === $uid && !newData.exists()))",
+          ".validate": "newData.hasChildren(['amt','from','t']) && newData.child('amt').isNumber() && newData.child('amt').val() >= 1 && newData.child('amt').val() <= 9000 && newData.child('from').val() === auth.uid && newData.child('t').isNumber() && (!newData.child('what').exists() || (newData.child('what').isString() && newData.child('what').val().length <= 80)) && (!newData.child('gid').exists() || (newData.child('gid').isString() && newData.child('gid').val().length <= 64))"
+        }
+      }
     }
-   }
-  },
-  "users": {
-   "$uid": {
-    ".read": "auth != null && auth.uid === $uid",
-    ".write": "auth != null && auth.uid === $uid"
-   }
-  },
-  "usernames": {
-   ".read": "auth != null",
-   "$name": {
-    ".write": "auth != null && newData.val() === auth.uid && (!data.exists() || data.val() === auth.uid)"
-   }
-  },
-  "profiles": {
-   ".read": "auth != null",
-   "$uid": {
-    ".write": "auth != null && auth.uid === $uid"
-   }
-  },
-  "friends": {
-   ".read": "auth != null",
-   "$uid": {
-    ".write": "auth != null && auth.uid === $uid"
-   }
-  },
-  "bans": {
-   ".read": "auth != null",
-   ".write": "auth != null && auth.token.email === 'w_dev@players.brickverse.app'"
-  },
-  "kicks": {
-   ".read": "auth != null",
-   ".write": "auth != null && auth.token.email === 'w_dev@players.brickverse.app'"
-  },
-  "mutes": {
-   ".read": "auth != null",
-   ".write": "auth != null && auth.token.email === 'w_dev@players.brickverse.app'"
-  },
-  "announce": {
-   ".read": true,
-   ".write": "auth != null && auth.token.email === 'w_dev@players.brickverse.app'"
-  },
-  "gifts": {
-   "$uid": {
-    ".read": "auth != null && (auth.uid === $uid || auth.token.email === 'w_dev@players.brickverse.app')",
-    ".write": "auth != null && (auth.token.email === 'w_dev@players.brickverse.app' || (auth.uid === $uid && !newData.exists()))"
-   }
-  },
-  "official": {
-   ".read": true,
-   ".write": "auth != null && auth.token.email === 'w_dev@players.brickverse.app'"
-  },
-  "games": {
-   "list": {
-    ".read": true,
-    "$id": {
-     ".write": "auth != null && ((!(root.child('bans').child(auth.uid).exists() && root.child('bans').child(auth.uid).child('until').val() > now) && (!data.exists() || data.child('uid').val() === auth.uid)) || auth.token.email === 'w_dev@players.brickverse.app')",
-     ".validate": "newData.hasChildren(['name','uid','updated']) && (newData.child('uid').val() === auth.uid || (data.exists() && newData.child('uid').val() === data.child('uid').val())) && newData.child('name').isString() && newData.child('name').val().length <= 60 && (!newData.child('desc').exists() || (newData.child('desc').isString() && newData.child('desc').val().length <= 500)) && (!newData.child('thumb').exists() || (newData.child('thumb').isString() && newData.child('thumb').val().length < 40000)) && $id.length <= 64 && (!newData.child('banner').exists() || newData.child('banner').isBoolean())"
-    }
-   },
-   "data": {
-    "$id": {
-     ".read": true,
-     ".write": "auth != null && ((!(root.child('bans').child(auth.uid).exists() && root.child('bans').child(auth.uid).child('until').val() > now) && (!data.exists() || data.child('uid').val() === auth.uid)) || auth.token.email === 'w_dev@players.brickverse.app')",
-     ".validate": "newData.hasChildren(['uid','data']) && (newData.child('uid').val() === auth.uid || (data.exists() && newData.child('uid').val() === data.child('uid').val())) && newData.child('data').isString() && newData.child('data').val().length < 4000000"
-    }
-   },
-   "visits": {
-    ".read": true,
-    "$id": {
-     "$k": {
-      ".write": "auth != null && newData.exists() && $id.length <= 64 && $k.length <= 10",
-      ".validate": "newData.isNumber() && newData.val() === (data.exists() ? data.val() : 0) + 1"
-     }
-    }
-   },
-   "banner": {
-    "$id": {
-     ".read": true,
-     ".write": "auth != null && ((!(root.child('bans').child(auth.uid).exists() && root.child('bans').child(auth.uid).child('until').val() > now) && (!data.exists() || data.child('uid').val() === auth.uid)) || auth.token.email === 'w_dev@players.brickverse.app')",
-     ".validate": "newData.hasChildren(['uid','img']) && (newData.child('uid').val() === auth.uid || (data.exists() && newData.child('uid').val() === data.child('uid').val())) && newData.child('img').isString() && newData.child('img').val().beginsWith('data:image/') && newData.child('img').val().length < 200000"
-    }
-   }
-  },
-  "catalog": {
-   ".read": true,
-   "$id": {
-    ".write": "auth != null && ((!(root.child('bans').child(auth.uid).exists() && root.child('bans').child(auth.uid).child('until').val() > now) && (!data.exists() || data.child('uid').val() === auth.uid)) || auth.token.email === 'w_dev@players.brickverse.app')",
-    ".validate": "newData.hasChildren(['name','uid','kind']) && (newData.child('uid').val() === auth.uid || (data.exists() && newData.child('uid').val() === data.child('uid').val())) && $id.beginsWith('ugc-') && $id.length <= 40 && newData.child('name').isString() && newData.child('name').val().length <= 40 && newData.child('creator').val() !== 'Brickverse' && (!newData.child('img').exists() || (newData.child('img').isString() && newData.child('img').val().length < 120000)) && (!newData.child('price').exists() || (newData.child('price').isNumber() && newData.child('price').val() >= 0 && newData.child('price').val() <= 1000))"
-   }
-  },
-  "toolbox": {
-   "list": {
-    ".read": true,
-    "$id": {
-     ".write": "auth != null && ((!(root.child('bans').child(auth.uid).exists() && root.child('bans').child(auth.uid).child('until').val() > now) && (!data.exists() || data.child('uid').val() === auth.uid)) || auth.token.email === 'w_dev@players.brickverse.app')",
-     ".validate": "newData.hasChildren(['name','uid','updated']) && (newData.child('uid').val() === auth.uid || (data.exists() && newData.child('uid').val() === data.child('uid').val())) && $id.length <= 40 && newData.child('name').isString() && newData.child('name').val().length <= 40 && (!newData.child('thumb').exists() || (newData.child('thumb').isString() && newData.child('thumb').val().length < 40000))"
-    }
-   },
-   "data": {
-    "$id": {
-     ".read": true,
-     ".write": "auth != null && ((!(root.child('bans').child(auth.uid).exists() && root.child('bans').child(auth.uid).child('until').val() > now) && (!data.exists() || data.child('uid').val() === auth.uid)) || auth.token.email === 'w_dev@players.brickverse.app')",
-     ".validate": "newData.hasChildren(['uid','data']) && (newData.child('uid').val() === auth.uid || (data.exists() && newData.child('uid').val() === data.child('uid').val())) && newData.child('data').isString() && newData.child('data').val().length < 1600000"
-    }
-   }
   }
- }
 }
