@@ -55,12 +55,13 @@
       CATS.map(function (c) {
         return '<label>' + ICON[c.k] + ' ' + c.name + '<select data-rate="' + c.k + '">' + c.opts.map(function (o) { return '<option value="' + o[0] + '"' + ((l[c.k] || c.opts[0][0]) === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>';
       }).join('') +
-      '<small class="bv-rate-auto">' + (shop ? ICON.shop + ' Your game has shop items, so it will also say \u201CHas a shop\u201D.' : 'If you add shop items, the game will also say \u201CHas a shop\u201D.') + '</small></fieldset>';
+      window.__bvRemixUI(meta) + '<small class="bv-rate-auto">' + (shop ? ICON.shop + ' Your game has shop items, so it will also say \u201CHas a shop\u201D.' : 'If you add shop items, the game will also say \u201CHas a shop\u201D.') + '</small></fieldset>';
   };
   window.__bvReadLabels = function (root, meta) {
     var o = {};
     root.querySelectorAll('[data-rate]').forEach(function (s) { o[s.dataset.rate] = s.value; });
     o.shop = !!(meta && meta.products && meta.products.length);
+    var rm = root.querySelector('[data-remix]'); if (rm && meta) meta.remix = rm.checked;
     return clean(o);
   };
   async function flags(id) {
@@ -68,6 +69,7 @@
   }
   window.__bvRateDetails = function (dlg, g, app) {
     try {
+      window.__bvRemixDetails(dlg, g, app);
       var l = labelsOf(g);
       if (g && g.sample && !l) return;
       var box = document.createElement('div');
@@ -427,4 +429,168 @@
       st.toast('Built \u201CPhoto Model\u201D from ' + pl.bx.length + ' bricks');
     }
   };
+
+  /* ------------------------------------------------------------------ */
+  /* 4. Remix: copy a game whose creator allows it, with credit          */
+  /* ------------------------------------------------------------------ */
+  function cleanRemixOf(r) {
+    if (!r || typeof r !== 'object' || !r.id) return null;
+    return { id: String(r.id).slice(0, 64), name: String(r.name || '').slice(0, 60), creator: String(r.creator || '').slice(0, 40) };
+  }
+  window.__bvCleanRemixOf = cleanRemixOf;
+  window.__bvRemixUI = function (meta) {
+    return '<label class="bv-remix-opt"><input type="checkbox" data-remix ' + (meta.remix ? 'checked' : '') + '> \uD83D\uDD01 Let other players remix this game <small>They get their own copy to change. Your name is shown on it as the original creator.</small></label>';
+  };
+  function canRemix(g) { return !!g && !g.mine && (g.sample || (g.remote && g.remix)); }
+  window.__bvRemixDetails = function (dlg, g, app) {
+    try {
+      var box = document.createElement('div'); box.className = 'bv-remix-sec';
+      var html = '';
+      if (g.remixOf && g.remixOf.name) html += '<p class="bv-remix-of">\uD83D\uDD01 Remix of <b>' + esc(g.remixOf.name) + '</b>' + (g.remixOf.creator ? ' by ' + esc(g.remixOf.creator) : '') + '</p>';
+      if (canRemix(g)) html += '<button class="bv-btn bv-remix-btn" data-remix-go>\uD83D\uDD01 Remix this game</button><small>Makes your own copy in Develop so you can change anything.</small>';
+      if (!html) return;
+      box.innerHTML = html;
+      var sec = dlg.querySelector('.bv-rate-sec') || dlg.querySelector('.bv-badges-sec');
+      if (sec) sec.parentNode.insertBefore(box, sec); else (dlg.querySelector('.bv-dialog') || dlg).appendChild(box);
+      box.addEventListener('click', function (e) { e.stopPropagation(); });
+      var go = box.querySelector('[data-remix-go]');
+      if (go) go.onclick = async function () {
+        go.disabled = true; go.textContent = 'Copying\u2026';
+        try {
+          var data = await app.gameData(g); if (!data) throw new Error('Couldn\u2019t load that game');
+          data = JSON.parse(JSON.stringify(data));
+          var id = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+          var m = data.meta || {};
+          await X().bi.saveGame(id, { name: String(g.name || 'Game').slice(0, 48) + ' (Remix)', description: g.description || '', genre: g.genre || 'All', vr: g.vr || m.vr || 'off', labels: clean(g.labels) || (OFFICIAL[g.id] ? Object.assign({}, OFFICIAL[g.id]) : null), remixOf: { id: g.id, name: g.name, creator: g.creator || '' }, updated: Date.now() }, data);
+          dlg.remove();
+          app.openStudio(id);
+          setTimeout(function () { app.studio && app.studio.toast && app.studio.toast('\uD83D\uDD01 Remixing \u201C' + g.name + '\u201D \u2014 it\u2019s your copy now'); }, 900);
+        } catch (e) { go.disabled = false; go.textContent = '\uD83D\uDD01 Remix this game'; app.toast && app.toast(e.message || String(e)); }
+      };
+    } catch (e) { console.warn('remix box', e); }
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* 5. Ghost runs: race a see-through copy of your best run             */
+  /* ------------------------------------------------------------------ */
+  var LIMBS = ['Torso', 'Head', 'Left Arm', 'Right Arm', 'Left Leg', 'Right Leg'];
+  var FPS = 10, MAXT = 180;
+  var ghostIdx = function () { try { return JSON.parse(localStorage.getItem('bv_ghosts') || '[]'); } catch (e) { return []; } };
+  function loadGhost(gid) { try { return JSON.parse(localStorage.getItem('bv_ghost_' + gid) || 'null'); } catch (e) { return null; } }
+  function saveGhost(gid, run) {
+    try {
+      var idx = ghostIdx().filter(function (x) { return x !== gid; }); idx.unshift(gid);
+      while (idx.length > 8) localStorage.removeItem('bv_ghost_' + idx.pop());
+      localStorage.setItem('bv_ghost_' + gid, JSON.stringify(run)); localStorage.setItem('bv_ghosts', JSON.stringify(idx));
+    } catch (e) { console.warn('ghost not saved', e); }
+  }
+  function score(rt) {
+    try {
+      var ls = rt.player.findFirstChild('leaderstats'); if (!ls || !ls.children.length) return null;
+      var v = ls.children[0]; return { name: v.props.Name, v: +v.props.Value || 0 };
+    } catch (e) { return null; }
+  }
+  function limbMeshes(rt) {
+    var ch = rt.player && rt.player.props.Character; if (!ch) return null;
+    var out = [];
+    for (var i = 0; i < LIMBS.length; i++) { var inst = ch.findFirstChild(LIMBS[i]), r = inst && inst._r, m = r && (r.isObject3D ? r : (r.mesh || r.obj || r.group)); if (!m || !m.isObject3D) return null; out.push(m); }
+    return out;
+  }
+  var G = { rt: null, rec: null, t0: 0, ghost: null, run: null, hud: null, hidden: false };
+  function r2(v) { return Math.round(v * 100) / 100; }
+  function sample(ms) {
+    var f = [];
+    for (var i = 0; i < ms.length; i++) { var m = ms[i]; m.updateMatrixWorld(); var e = m.matrixWorld.elements, q = m.getWorldQuaternion(sample.q || (sample.q = new m.quaternion.constructor())); f.push(r2(e[12]), r2(e[13]), r2(e[14]), r2(q.x), r2(q.y), r2(q.z), r2(q.w)); }
+    return f;
+  }
+  function makeGhost(rt, ms) {
+    var group = new (Object.getPrototypeOf(Object.getPrototypeOf(rt.renderer.scene)).constructor)(); // a plain Object3D
+    group.matrixAutoUpdate = true;
+    var mats = [];
+    var meshes = ms.map(function (m) {
+      var saved = []; m.traverse(function (o) { saved.push([o, o.userData]); o.userData = {}; });
+      var c; try { c = m.clone(true); } finally { saved.forEach(function (x) { x[0].userData = x[1]; }); }
+      c.traverse(function (o) {
+        if (o.material) {
+          var gm = new (o.material.constructor)({ color: 0x7fd6ff, transparent: true, opacity: 0.38, depthWrite: false });
+          if (gm.emissive) gm.emissive.setHex(0x2a6cff);
+          mats.push(gm); o.material = gm; o.castShadow = false; o.receiveShadow = false;
+        }
+      });
+      c.matrixAutoUpdate = true; c.scale.set(1, 1, 1); m.updateMatrixWorld(); var sc = new m.position.constructor(); m.getWorldScale(sc); c.scale.copy(sc); group.add(c); return c;
+    });
+    rt.renderer.scene.add(group);
+    return { group: group, meshes: meshes, mats: mats };
+  }
+  function ghostHud(rt, run) {
+    var host = document.querySelector('.bv-play-root, .bv-player, .bv-vp') || document.body;
+    var el = document.createElement('div'); el.className = 'bv-ghost-hud';
+    el.innerHTML = '\uD83D\uDC7B <span>Racing your best run' + (run.s ? ' (' + esc(run.s.name) + ' ' + run.s.v + ')' : '') + '</span><button title="Show or hide your ghost">Hide</button>';
+    el.querySelector('button').onclick = function (e) { e.stopPropagation(); G.hidden = !G.hidden; this.textContent = G.hidden ? 'Show' : 'Hide'; if (G.ghost) G.ghost.group.visible = !G.hidden; };
+    ['mousedown', 'pointerdown', 'keydown'].forEach(function (t) { el.addEventListener(t, function (e) { e.stopPropagation(); }); });
+    host.appendChild(el); return el;
+  }
+  function endSession() {
+    var rt = G.rt;
+    if (G.rec && G.rec.frames.length > FPS * 3) {
+      var gid = G.rec.gid, s = G.rec.s, old = loadGhost(gid);
+      var better = !old || (s && (!old.s || s.v > old.s.v || (s.v === old.s.v && G.rec.frames.length < old.f.length))) || (!s && !(old && old.s));
+      if (better) saveGhost(gid, { f: G.rec.frames, s: s, d: Date.now() });
+    }
+    if (G.ghost) { try { G.ghost.group.parent && G.ghost.group.parent.remove(G.ghost.group); G.ghost.mats.forEach(function (m) { m.dispose(); }); } catch (e) {} }
+    if (G.hud) G.hud.remove();
+    G.rt = null; G.rec = null; G.ghost = null; G.run = null; G.hud = null;
+    void rt;
+  }
+  function tick() {
+    var app = window.__bvApp, P = app && app.player, rt = P && P.rt;
+    if (G.rt && (rt !== G.rt || !G.rt.running)) endSession();
+    if (!rt || !rt.running || rt.studio || !rt.gameId || (rt.vr && rt.vr.active)) return;
+    if (!G.rt) { G.rt = rt; G.t0 = performance.now(); G.rec = { gid: rt.gameId, frames: [], s: null }; G.run = loadGhost(rt.gameId); G.hidden = false; }
+    var ms = limbMeshes(rt); if (!ms) return;
+    var t = (performance.now() - G.t0) / 1000;
+    if (G.rec.frames.length < t * FPS && t < MAXT) { G.rec.frames.push(sample(ms)); var sc = score(rt); if (sc && (!G.rec.s || sc.v >= G.rec.s.v)) G.rec.s = sc; }
+    var run = G.run;
+    if (run && run.f && run.f.length) {
+      if (!G.ghost) { G.ghost = makeGhost(rt, ms); G.hud = ghostHud(rt, run); }
+      var fi = t * FPS, i0 = Math.min(run.f.length - 1, Math.floor(fi)), i1 = Math.min(run.f.length - 1, i0 + 1), a = Math.min(1, fi - i0), A = run.f[i0], B = run.f[i1];
+      G.ghost.group.visible = !G.hidden;
+      for (var k = 0; k < G.ghost.meshes.length; k++) {
+        var o = k * 7, g = G.ghost.meshes[k];
+        g.position.set(A[o] + (B[o] - A[o]) * a, A[o + 1] + (B[o + 1] - A[o + 1]) * a, A[o + 2] + (B[o + 2] - A[o + 2]) * a);
+        g.quaternion.set(A[o + 3], A[o + 4], A[o + 5], A[o + 6]); if (a > 0.5) g.quaternion.set(B[o + 3], B[o + 4], B[o + 5], B[o + 6]); g.quaternion.normalize();
+      }
+      if (fi > run.f.length + FPS * 2 && G.ghost.group.visible) { G.ghost.group.visible = false; if (G.hud) G.hud.querySelector('span').textContent = 'Your ghost finished its run'; }
+    }
+  }
+  function loop() { try { tick(); } catch (e) { if (!loop.warned) { loop.warned = 1; console.warn('ghost', e); } } requestAnimationFrame(loop); }
+  requestAnimationFrame(loop);
+  window.__bvGhost = G;
+
+  /* ------------------------------------------------------------------ */
+  /* 6. Daily streak: come back each day for more Bricks                 */
+  /* ------------------------------------------------------------------ */
+  function dayKey(d) { return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  function dailyReward(streak) { return Math.min(10 + (streak - 1) * 5, 50) + (streak % 7 === 0 ? 50 : 0); }
+  window.__bvDaily = function (app) {
+    var p = app && app._profile; if (!p) return;
+    var now = new Date(), today = dayKey(now), y = new Date(now); y.setDate(now.getDate() - 1);
+    var d = p.daily || {};
+    if (d.last === today) return;
+    var streak = d.last === dayKey(y) ? (d.streak || 0) + 1 : 1, got = dailyReward(streak);
+    p.daily = { last: today, streak: streak, best: Math.max(streak, d.best || 0) };
+    p.bricks += got; app.saveProfile();
+    var bal = document.querySelector('.bv-bal span'); if (bal) bal.textContent = Number(p.bricks).toLocaleString();
+    var wk = ((streak - 1) % 7) + 1, row = '';
+    for (var i = 1; i <= 7; i++) row += '<div class="d ' + (i < wk ? 'done' : i === wk ? 'now' : '') + '"><b>' + (i === 7 ? '\uD83C\uDF81' : 'Day ' + i) + '</b><span>' + dailyReward(streak - wk + i) + '</span></div>';
+    var bg = document.createElement('div'); bg.className = 'bv-dialog-bg bv-daily-bg';
+    bg.innerHTML = '<div class="bv-dialog bv-daily"><div class="flame">\uD83D\uDD25</div><h3>' + (streak > 1 ? streak + '-day streak!' : 'Daily reward') + '</h3><p>You got <b>+' + got + ' Bricks</b> for playing today.' + (streak > 1 ? ' Keep it going tomorrow for more!' : ' Come back tomorrow to start a streak.') + '</p><div class="bv-daily-row">' + row + '</div><div class="btns"><button class="bv-btn primary" data-d="ok">Nice!</button></div></div>';
+    bg.onclick = function (e) { if (e.target === bg || e.target.closest('[data-d]')) bg.remove(); };
+    document.body.appendChild(bg); stop(bg);
+  };
+  (function waitDaily() {
+    var app = window.__bvApp;
+    if (app && app._profile && !app.player && !app.studio && document.querySelector('.bv-app')) { setTimeout(function () { if (!window.__bvApp.player && !window.__bvApp.studio) window.__bvDaily(window.__bvApp); }, 1500); return; }
+    setTimeout(waitDaily, 1000);
+  })();
 })();

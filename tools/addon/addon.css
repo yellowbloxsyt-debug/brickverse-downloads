@@ -42,3 +42,20 @@
 .bv-p3d-opts label:has(input[type=checkbox]) { flex-direction: row; align-items: center; }
 .bv-p3d-info { min-height: 2.6em; font-size: 13px; }
 @media (max-width: 560px) { .bv-p3d-opts { grid-template-columns: 1fr; } }
+
+.bv-remix-opt { display: flex !important; flex-direction: row !important; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bv-remix-opt small { flex-basis: 100%; color: var(--dim); }
+.bv-remix-sec { margin: 14px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.bv-remix-sec small { opacity: .7; font-size: 12px; }
+.bv-remix-of { margin: 0; flex-basis: 100%; font-size: 13px; opacity: .9; }
+.bv-remix-btn { background: linear-gradient(120deg, #8b5cff, #1e88ff) !important; color: #fff !important; border: 0 !important; }
+.bv-ghost-hud { position: absolute; left: 50%; top: 96px; transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 14px; border-radius: 999px; background: rgba(20,40,70,.72); border: 1px solid rgba(127,214,255,.5); color: #dff4ff; font: 600 13px system-ui, sans-serif; backdrop-filter: blur(8px); box-shadow: 0 0 18px rgba(80,170,255,.35); }
+.bv-ghost-hud button { border: 0; border-radius: 999px; padding: 4px 10px; background: rgba(127,214,255,.25); color: #fff; font: inherit; cursor: pointer; }
+.bv-daily { text-align: center; max-width: 520px; }
+.bv-daily .flame { font-size: 56px; line-height: 1; filter: drop-shadow(0 0 18px rgba(255,140,40,.8)); animation: bvFlame 1.2s ease-in-out infinite alternate; }
+@keyframes bvFlame { from { transform: scale(1) rotate(-4deg); } to { transform: scale(1.12) rotate(4deg); } }
+.bv-daily-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 14px 0; }
+.bv-daily-row .d { padding: 8px 2px; border-radius: 10px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); display: grid; gap: 2px; font-size: 11px; }
+.bv-daily-row .d span { font-size: 14px; font-weight: 800; color: #ffd84d; }
+.bv-daily-row .d.done { opacity: .5; }
+.bv-daily-row .d.now { background: rgba(255,170,40,.22); border-color: #ffb347; box-shadow: 0 0 14px rgba(255,170,40,.45); }

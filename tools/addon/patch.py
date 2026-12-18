@@ -10,7 +10,7 @@ def rep(old, new, count=1):
     s = s.replace(old, new)
 
 # expose app + helpers for the add-on
-rep('window.__bvScan=lY,', 'window.__bvScan=lY,window.__bvApp=this,window.__bvX={ps,ep,Oy,ur,lY},')
+rep('window.__bvScan=lY,', 'window.__bvScan=lY,window.__bvApp=this,window.__bvX={ps,ep,Oy,ur,lY,bi},')
 # rating chip on game cards
 rep('${i?`<span class="tag live-tag">', '${window.__bvRateChip?window.__bvRateChip(e):""}${i?`<span class="tag live-tag">')
 # rating controls in Game Settings, and saving them
@@ -19,8 +19,8 @@ rep("VR only \\u2014 needs a headset (computers and phones can't play it)</optio
 rep('this.meta.vr=Kn("#gs-vr",h).value,', 'this.meta.vr=Kn("#gs-vr",h).value,window.__bvReadLabels&&(this.meta.labels=window.__bvReadLabels(h,this.meta)),')
 # publish + list carry the labels
 rep('let h={vr:["optional","required"].includes(e.vr)?e.vr:"off",',
-    'let h={vr:["optional","required"].includes(e.vr)?e.vr:"off",labels:e.labels&&window.__bvCleanLabels?window.__bvCleanLabels(Object.assign({},e.labels,{shop:!!(t&&t.meta&&t.meta.products&&t.meta.products.length)})):null,')
-rep('vr:o.vr||"off",badges:', 'vr:o.vr||"off",labels:o.labels||null,badges:')
+    'let h={vr:["optional","required"].includes(e.vr)?e.vr:"off",remix:!!e.remix,remixOf:window.__bvCleanRemixOf?window.__bvCleanRemixOf(e.remixOf):null,labels:e.labels&&window.__bvCleanLabels?window.__bvCleanLabels(Object.assign({},e.labels,{shop:!!(t&&t.meta&&t.meta.products&&t.meta.products.length)})):null,')
+rep('vr:o.vr||"off",badges:', 'vr:o.vr||"off",labels:o.labels||null,remix:!!o.remix,remixOf:o.remixOf||null,badges:')
 # "What's in this game" on the details page
 rep('document.body.appendChild(i),this.gameBadges(t)', 'document.body.appendChild(i),window.__bvRateDetails&&window.__bvRateDetails(i,t,this),this.gameBadges(t)')
 # creators keep 90%: game shop purchases and catalog items
@@ -40,8 +40,9 @@ btn = ('${e("photo3d","Photo to 3D",t(\'<rect x="3" y="7" width="18" height="13"
 s = s[:m.start()] + btn + s[m.start():]
 rep('case"images":return this.runtime?void 0:iet(this);',
     'case"images":return this.runtime?void 0:iet(this);case"photo3d":return this.runtime?void 0:window.__bvPhoto3D(this,{V3:ye,C3:gn});')
+rep('meta:{name:t.name,description:t.description,genre:t.genre,published:t.published,banner:bi.banner(e)}', 'meta:{name:t.name,description:t.description,genre:t.genre,published:t.published,banner:bi.banner(e),labels:t.labels,remix:t.remix,remixOf:t.remixOf}')
 # version
-rep('window.BV_VERSION="1.18.0"', 'window.BV_VERSION="1.19.0"')
+rep('window.BV_VERSION="1.18.0"', 'window.BV_VERSION="1.20.0"')
 # styles + add-on script
 css = open('addon.css', encoding='utf-8').read()
 i = s.find('</style>'); s = s[:i] + css + s[i:]
