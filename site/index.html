@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Brickverse">
 <meta name="format-detection" content="telephone=no">
 <title>Brickverse — build, script and play 3D games</title>
-<script>window.BV_VERSION="1.21.0";(function(){try{var q=new URLSearchParams(location.search),a=q.get("app");if(a==="android"||a==="windows")window.BV_APP=a;if(q.get("safe")){var o=JSON.parse(localStorage.getItem("bv_settings")||"{}");o.graphics="1";localStorage.setItem("bv_settings",JSON.stringify(o))}}catch(e){}})()</script>
+<script>window.BV_VERSION="1.22.0";(function(){try{var q=new URLSearchParams(location.search),a=q.get("app");if(a==="android"||a==="windows")window.BV_APP=a;if(q.get("safe")){var o=JSON.parse(localStorage.getItem("bv_settings")||"{}");o.graphics="1";localStorage.setItem("bv_settings",JSON.stringify(o))}}catch(e){}})()</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Cinzel:wght@700&family=Comic+Neue:wght@700&family=Creepster&family=Fredoka:wght@400;600&family=IM+Fell+English&family=Luckiest+Guy&family=Montserrat:wght@400;500;600;700;900&family=Orbitron:wght@600&family=Oswald:wght@500&family=Permanent+Marker&family=Press+Start+2P&family=Roboto&family=Roboto+Mono&family=Source+Sans+3:wght@300;400;600;700&family=Ubuntu&display=swap">
 <style>:root { --bg: #111318; --bg2: #191c23; --bg3: #22262f; --line: #2c313c; --text: #e8eaee; --dim: #9aa2b1; --blue: #1e88ff; --green: #2fbf71; --red: #ff4d4f; --radius: 10px; font-family: 'Source Sans 3', 'Segoe UI', system-ui, sans-serif; }
@@ -1070,6 +1070,16 @@ body.bv-site .vr-tag { background: rgba(139,92,255,.85) !important; color: #fff 
 .bv-clip-side button:hover span { transform: scale(1.08); }
 .bv-clip-side button.on span { background: rgba(255,50,90,.85); }
 .bv-watch-clips { margin: 12px 8px 0 0; }
+.bv-pad-focus { outline: 3px solid #5ad1ff !important; outline-offset: 3px; box-shadow: 0 0 0 6px rgba(90,209,255,.25), 0 0 26px rgba(90,209,255,.55) !important; border-radius: 12px; transition: outline-offset .12s; }
+.bv-pad-on, .bv-pad-on * { cursor: none !important; }
+.bv-pad-hint { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); z-index: 31; padding: 8px 16px; border-radius: 999px; background: rgba(10,16,36,.78); border: 1px solid rgba(90,209,255,.45); color: #e8f6ff; font: 500 13px system-ui, sans-serif; white-space: nowrap; max-width: 96vw; overflow: hidden; text-overflow: ellipsis; backdrop-filter: blur(8px); transition: opacity .8s; }
+.bv-pad-hint b { color: #5ad1ff; }
+.bv-pad-hint.fade { opacity: 0; }
+.bv-pad-set { flex-wrap: wrap; }
+.bv-pad-opts { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 13px; }
+.bv-pad-opts label { display: flex; gap: 6px; align-items: center; }
+.bv-pad-help .grid { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 12px 0; font-size: 14px; }
+.bv-pad-help .grid b { min-width: 70px; padding: 3px 10px; border-radius: 8px; background: rgba(90,209,255,.15); color: #8fe0ff; text-align: center; }
 </style>
 </head>
 <body>
@@ -2036,6 +2046,226 @@ body.bv-site .vr-tag { background: rgba(139,92,255,.85) !important; color: #fff 
     });
   }
   new MutationObserver(function () { navButton(); settingsRow(); myGameIcons(); }).observe(document.documentElement, { childList: true, subtree: true });
+
+
+  /* ------------------------------------------------------------------ */
+  /* 10. Controller support (PS5 DualSense, Xbox and other gamepads)     */
+  /* ------------------------------------------------------------------ */
+  var PAD = { prev: [], lastUse: 0, kind: null, idx: -1, focus: null, rep: { dir: null, t: 0 }, toolSlot: 0, health: null, hint: null, shownHelp: false };
+  var BTN = { A: 0, B: 1, X: 2, Y: 3, L1: 4, R1: 5, L2: 6, R2: 7, SELECT: 8, START: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15, HOME: 16 };
+  function padCfg() { try { return Object.assign({ invertY: false, sens: 1, hints: true }, JSON.parse(localStorage.getItem('bv_pad') || '{}')); } catch (e) { return { invertY: false, sens: 1, hints: true }; } }
+  function setPadCfg(k, v) { var c = padCfg(); c[k] = v; try { localStorage.setItem('bv_pad', JSON.stringify(c)); } catch (e) {} }
+  function isPS(id) { return /054c|dualsense|dualshock|wireless controller|playstation|ps[345]/i.test(id || ''); }
+  function glyphs() {
+    return PAD.kind === 'ps'
+      ? { A: '\u2715', B: '\u25CB', X: '\u25A1', Y: '\u25B3', L1: 'L1', R1: 'R1', L2: 'L2', R2: 'R2', SELECT: 'Create', START: 'Options', L3: 'L3', R3: 'R3' }
+      : { A: 'A', B: 'B', X: 'X', Y: 'Y', L1: 'LB', R1: 'RB', L2: 'LT', R2: 'RT', SELECT: 'View', START: 'Menu', L3: 'LS', R3: 'RS' };
+  }
+  function key(type, k, code) { window.dispatchEvent(new KeyboardEvent(type, { key: k, code: code, bubbles: true, cancelable: true })); }
+  function tapKey(k, code) { key('keydown', k, code); setTimeout(function () { key('keyup', k, code); }, 60); }
+  function dz(v) { var d = 0.16; return Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d); }
+  function curRt() { var a = window.__bvApp, P = a && a.player, rt = P && P.rt; return rt && rt.running && !rt.studio ? rt : null; }
+  function topLayer() {
+    var layers = document.querySelectorAll('.bv-clips, .bv-dialog-bg, .bv-buy, .bv-menu-card, .bv-core-menu, .bv-ingame-menu');
+    for (var i = layers.length - 1; i >= 0; i--) { var r = layers[i].getBoundingClientRect(); if (r.width > 0 && r.height > 0 && getComputedStyle(layers[i]).visibility !== 'hidden') return layers[i]; }
+    return null;
+  }
+  var FOCUSABLE = 'button:not([disabled]), a[href], input:not([type=hidden]):not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"]), .bv-card, .bv-tpl, .bv-mg, [data-act], [data-a], [data-d], label.bv-btn';
+  function focusables(root) {
+    return Array.prototype.filter.call(root.querySelectorAll(FOCUSABLE), function (el) {
+      if (el.closest('[hidden]')) return false; var r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4) return false;
+      var st = getComputedStyle(el); if (st.visibility === 'hidden' || st.display === 'none' || st.pointerEvents === 'none') return false;
+      if (el.matches('input[type=file]')) return false;
+      // skip nested duplicates (a button inside a focusable card is still reachable)
+      return true;
+    });
+  }
+  function setFocus(el) {
+    if (PAD.focus === el) return;
+    if (PAD.focus) PAD.focus.classList.remove('bv-pad-focus');
+    PAD.focus = el; if (!el) return;
+    el.classList.add('bv-pad-focus');
+    try { el.focus({ preventScroll: true }); } catch (e) {}
+    el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  }
+  function moveFocus(dir) {
+    var root = topLayer() || document.querySelector('.bv-app') || document.body;
+    if (root.classList.contains('bv-clips')) { tapKey(dir === 'up' ? 'ArrowUp' : dir === 'down' ? 'ArrowDown' : '', dir === 'up' ? 'ArrowUp' : 'ArrowDown'); if (dir === 'up' || dir === 'down') return; }
+    var list = focusables(root); if (!list.length) return;
+    var cur = PAD.focus && document.contains(PAD.focus) && root.contains(PAD.focus) ? PAD.focus : null;
+    if (!cur) { setFocus(list.find(function (e) { var r = e.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; }) || list[0]); return; }
+    var a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+    var v = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[dir], best = null, bs = 1e9;
+    list.forEach(function (el) {
+      if (el === cur || cur.contains(el) || el.contains(cur)) return;
+      var b = el.getBoundingClientRect(), bx = b.left + b.width / 2, by = b.top + b.height / 2, dx = bx - ax, dy = by - ay;
+      var along = dx * v[0] + dy * v[1]; if (along <= 4) return;
+      var across = Math.abs(dx * v[1] + dy * v[0]), sc = along + across * 2.2;
+      if (sc < bs) { bs = sc; best = el; }
+    });
+    if (best) setFocus(best); else if (dir === 'up' || dir === 'down') { (root.scrollHeight > root.clientHeight ? root : document.scrollingElement).scrollBy({ top: dir === 'down' ? 320 : -320, behavior: 'smooth' }); }
+  }
+  function uiPress(btn) {
+    var root = topLayer();
+    if (btn === 'A') {
+      var f = PAD.focus && document.contains(PAD.focus) ? PAD.focus : null; if (!f) { moveFocus('down'); return; }
+      if (f.matches('input[type=text], input:not([type]), textarea, input[type=number]')) { f.focus(); return; }
+      if (f.matches('select')) { f.selectedIndex = (f.selectedIndex + 1) % f.options.length; f.dispatchEvent(new Event('change', { bubbles: true })); f.dispatchEvent(new Event('input', { bubbles: true })); return; }
+      if (f.matches('input[type=checkbox]')) { f.click(); return; }
+      if (f.matches('input[type=range]')) { return; }
+      f.click(); return;
+    }
+    if (btn === 'B') {
+      if (root) {
+        var c = root.querySelector('[data-x], [data-d="cancel"], [data-d="close"], [data-d="no"], .close, .bv-close');
+        if (c) c.click(); else if (root.classList.contains('bv-dialog-bg')) root.remove(); else tapKey('Escape', 'Escape');
+      } else if (location.hash && location.hash !== '#discover') history.back();
+      setFocus(null); return;
+    }
+    if (btn === 'L1' || btn === 'R1') {
+      var nav = Array.prototype.slice.call(document.querySelectorAll('.bv-nav a[href^="#"]:not(.bv-brand)')); if (!nav.length) return;
+      var i = nav.findIndex(function (a) { return location.hash.indexOf(a.getAttribute('href')) === 0; });
+      var n = nav[(Math.max(0, i) + (btn === 'R1' ? 1 : -1) + nav.length) % nav.length]; location.hash = n.getAttribute('href'); setFocus(null);
+    }
+    if (btn === 'START') { var rt = curRt(); if (rt) tapKey('Escape', 'Escape'); }
+    if (btn === 'X' && PAD.focus && PAD.focus.matches('input[type=range]')) {}
+  }
+  function adjustRange(dir) {
+    var f = PAD.focus; if (!f || !f.matches('input[type=range]')) return false; if (dir !== 'left' && dir !== 'right') return false;
+    var st = +f.step || 1; f.value = +f.value + (dir === 'right' ? st : -st); f.dispatchEvent(new Event('input', { bubbles: true })); f.dispatchEvent(new Event('change', { bubbles: true })); return true;
+  }
+  function gameHint(rt) {
+    if (!padCfg().hints) return;
+    var g = glyphs(), host = document.querySelector('.bv-play-root, .bv-player, .bv-vp') || document.body;
+    if (PAD.hint) PAD.hint.remove();
+    var el = document.createElement('div'); el.className = 'bv-pad-hint';
+    el.innerHTML = '\uD83C\uDFAE <b>' + g.A + '</b> Jump \u00B7 <b>' + g.R2 + '</b> Use \u00B7 <b>' + g.X + '</b> Interact \u00B7 <b>' + g.L1 + '/' + g.R1 + '</b> Tools \u00B7 <b>' + g.L2 + '</b> Shift \u00B7 <b>' + g.Y + '</b> Save replay \u00B7 <b>' + g.SELECT + '</b> Record \u00B7 <b>' + g.START + '</b> Menu';
+    host.appendChild(el); PAD.hint = el; setTimeout(function () { el.classList.add('fade'); }, 7000); setTimeout(function () { el.remove(); }, 8000);
+  }
+  function tools(rt) {
+    try {
+      var bp = rt.player.findFirstChild('Backpack'), ch = rt.player.props.Character, n = bp ? bp.children.filter(function (c) { return c.className === 'Tool'; }).length : 0;
+      var eq = ch && ch.children.some(function (c) { return c.className === 'Tool'; });
+      return n + (eq ? 1 : 0);
+    } catch (e) { return 0; }
+  }
+  function rumble(gp, strong, weak, ms) {
+    try {
+      if (gp.vibrationActuator && gp.vibrationActuator.playEffect) gp.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak });
+      else if (gp.hapticActuators && gp.hapticActuators[0]) gp.hapticActuators[0].pulse(strong, ms);
+    } catch (e) {}
+  }
+  window.__bvRumble = function (s, w, ms) { var gps = navigator.getGamepads ? navigator.getGamepads() : []; var gp = gps[PAD.idx]; if (gp) rumble(gp, s, w, ms); };
+  var lastT = performance.now(), gameRt = null, shim = null;
+  function padLoop(now) {
+    requestAnimationFrame(padLoop);
+    var dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+    var gps = navigator.getGamepads ? navigator.getGamepads() : []; var gp = null;
+    for (var i = 0; i < gps.length; i++) if (gps[i] && gps[i].connected && (gps[i].mapping === 'standard' || gps[i].buttons.length >= 12)) { gp = gps[i]; if (i === PAD.idx) break; }
+    if (!gp) { if (shim && gameRt && gameRt.touch === shim) { shim.move.x = shim.move.y = 0; shim.jump = false; } return; }
+    var b = gp.buttons.map(function (x) { return typeof x === 'object' ? (x.pressed || x.value > 0.5) : x > 0.5; }), ax = gp.axes;
+    var pressed = function (n) { return b[n] && !PAD.prev[n]; }, released = function (n) { return !b[n] && PAD.prev[n]; };
+    var any = b.some(Boolean) || ax.some(function (v) { return Math.abs(v) > 0.3; });
+    if (gp.index !== PAD.idx || !PAD.kind) {
+      PAD.idx = gp.index; PAD.kind = isPS(gp.id) ? 'ps' : 'xbox';
+      if (any) flash('\uD83C\uDFAE Controller connected' + (PAD.kind === 'ps' ? ' (PlayStation)' : '') + ' \u2014 press ' + glyphs().START + ' in a game for the menu');
+    }
+    if (any) { PAD.lastUse = now; document.documentElement.classList.add('bv-pad-on'); }
+    var rt = curRt();
+    var inGame = rt && !(rt.core && rt.core.menuOpen) && !topLayer() && !(rt.vr && rt.vr.active);
+    // ---------- in a game ----------
+    if (rt !== gameRt) {
+      if (gameRt && shim && gameRt.touch === shim) gameRt.touch = null;
+      gameRt = rt; shim = null; PAD.health = null; PAD.toolSlot = 0;
+      if (rt && now - PAD.lastUse < 60000) gameHint(rt);
+    }
+    if (rt && !rt.touch) { shim = { move: { x: 0, y: 0 }, jump: false, dispose: function () {}, __bvPad: true }; rt.touch = shim; }
+    if (inGame) {
+      setFocus(null);
+      var lx = dz(ax[0] || 0), ly = dz(ax[1] || 0);
+      if (b[BTN.UP] || b[BTN.DOWN] || b[BTN.LEFT] || b[BTN.RIGHT]) { if (rt.game.workspace.props.Dimension === '2D') { lx = (b[BTN.RIGHT] ? 1 : 0) - (b[BTN.LEFT] ? 1 : 0); } }
+      var t = rt.touch;
+      if (t) {
+        if (t === shim || lx || ly) { t.move = t.move || {}; t.move.x = lx; t.move.y = ly; }
+        if (t === shim || b[BTN.A] || PAD.prev[BTN.A]) t.jump = !!b[BTN.A];
+      }
+      var cfg = padCfg(), rx = dz(ax[2] || 0), ry = dz(ax[3] || 0), sp = 520 * cfg.sens * dt;
+      if ((rx || ry) && rt.camera && rt.camera.rotate) rt.camera.rotate(rx * Math.abs(rx) * sp * 1.15, (cfg.invertY ? -1 : 1) * ry * Math.abs(ry) * sp * 0.8);
+      if (rt.camera && rt.camera.zoom && rt.game.workspace.props.Dimension !== '2D') { if (b[BTN.UP]) rt.camera.zoom(-900 * dt); if (b[BTN.DOWN]) rt.camera.zoom(900 * dt); }
+      if (pressed(BTN.R3) && rt.camera) rt.camera.targetDist = rt.camera.targetDist < 2 ? 14 : rt.camera.minZoom;
+      // use tool / click
+      if (pressed(BTN.R2)) {
+        rt.mouse.x = rt.renderer.width / 2; rt.mouse.y = rt.renderer.height / 2;
+        rt.game.eventQueue.push({ raw: true, name: 'mouse', values: ['Button1Down'] }); rt.core.toolActivate(true); rt.pushInput && rt.pushInput('Began', 'ButtonR2', 'Gamepad1', false);
+        try { rt.clickWorld(); } catch (e) {}
+      }
+      if (released(BTN.R2)) { rt.game.eventQueue.push({ raw: true, name: 'mouse', values: ['Button1Up'] }); rt.core.toolActivate(false); rt.pushInput && rt.pushInput('Ended', 'ButtonR2', 'Gamepad1', false); }
+      if (pressed(BTN.X)) key('keydown', 'e', 'KeyE'); if (released(BTN.X)) key('keyup', 'e', 'KeyE');
+      if (pressed(BTN.L2)) key('keydown', 'Shift', 'ShiftLeft'); if (released(BTN.L2)) key('keyup', 'Shift', 'ShiftLeft');
+      if (pressed(BTN.B)) key('keydown', 'q', 'KeyQ'); if (released(BTN.B)) key('keyup', 'q', 'KeyQ');
+      if (pressed(BTN.L3)) key('keydown', 'f', 'KeyF'); if (released(BTN.L3)) key('keyup', 'f', 'KeyF');
+      if (pressed(BTN.L1) || pressed(BTN.R1)) {
+        var n = tools(rt);
+        if (n) { PAD.toolSlot = ((PAD.toolSlot + (pressed(BTN.R1) ? 1 : -1)) % (n + 1) + n + 1) % (n + 1); var slot = PAD.toolSlot || (PAD.toolSlot = pressed(BTN.R1) ? 1 : n); tapKey(String(slot), 'Digit' + slot); }
+      }
+      if (rt.game.workspace.props.Dimension !== '2D') { if (pressed(BTN.LEFT)) tapKey('1', 'Digit1'); if (pressed(BTN.RIGHT)) tapKey('2', 'Digit2'); }
+      if (pressed(BTN.Y)) { var rp = document.querySelector('.bv-rec-hud [data-rp]'); if (rp) rp.click(); }
+      if (pressed(BTN.SELECT)) { var rc = document.querySelector('.bv-rec-hud [data-rc]'); if (rc) rc.click(); }
+      if (pressed(BTN.START)) tapKey('Escape', 'Escape');
+      // rumble when you get hurt
+      try {
+        var hum = rt.player.props.Character && rt.player.props.Character.findFirstChildOfClass('Humanoid'), h = hum ? hum.props.Health : null;
+        if (h != null && PAD.health != null && h < PAD.health - 0.5) { var hit = Math.min(1, (PAD.health - h) / 40); rumble(gp, 0.35 + hit * 0.6, 0.5, h <= 0 ? 600 : 160 + hit * 200); }
+        PAD.health = h;
+      } catch (e) {}
+    } else {
+      if (rt && rt.touch === shim && shim) { shim.move.x = shim.move.y = 0; shim.jump = false; }
+      // ---------- menus and pages ----------
+      if (document.activeElement && document.activeElement.matches && document.activeElement.matches('input[type=text], input:not([type]), textarea') && !pressed(BTN.B) && !pressed(BTN.UP) && !pressed(BTN.DOWN)) { PAD.prev = b; return; }
+      var dir = null, lx2 = ax[0] || 0, ly2 = ax[1] || 0;
+      if (b[BTN.UP] || ly2 < -0.6) dir = 'up'; else if (b[BTN.DOWN] || ly2 > 0.6) dir = 'down'; else if (b[BTN.LEFT] || lx2 < -0.6) dir = 'left'; else if (b[BTN.RIGHT] || lx2 > 0.6) dir = 'right';
+      if (dir) {
+        if (dir !== PAD.rep.dir) { PAD.rep = { dir: dir, t: now + 380 }; if (!adjustRange(dir)) moveFocus(dir); }
+        else if (now > PAD.rep.t) { PAD.rep.t = now + 110; if (!adjustRange(dir)) moveFocus(dir); }
+      } else PAD.rep.dir = null;
+      var ry2 = dz(ax[3] || 0); if (ry2) { var sc = topLayer() || document.scrollingElement; (sc.querySelector && sc.querySelector('.bv-clips-feed') || sc).scrollBy(0, ry2 * 900 * dt); }
+      ['A', 'B', 'L1', 'R1', 'START', 'X'].forEach(function (k) { if (pressed(BTN[k])) uiPress(k); });
+      if (pressed(BTN.Y) && PAD.focus && PAD.focus.matches('.bv-card')) { var more = PAD.focus.querySelector('[data-a="more"], .more'); if (more) more.click(); }
+    }
+    PAD.prev = b;
+  }
+  requestAnimationFrame(padLoop);
+  window.addEventListener('gamepadconnected', function (e) {
+    PAD.idx = e.gamepad.index; PAD.kind = isPS(e.gamepad.id) ? 'ps' : 'xbox';
+    flash('\uD83C\uDFAE ' + (PAD.kind === 'ps' ? 'PlayStation controller' : 'Controller') + ' connected!');
+    var rt = curRt(); if (rt) gameHint(rt);
+  });
+  window.addEventListener('gamepaddisconnected', function () { flash('\uD83C\uDFAE Controller disconnected'); PAD.kind = null; document.documentElement.classList.remove('bv-pad-on'); setFocus(null); });
+  ['mousemove', 'mousedown', 'touchstart'].forEach(function (t) { window.addEventListener(t, function (e) { if (e.isTrusted && performance.now() - PAD.lastUse > 400) { document.documentElement.classList.remove('bv-pad-on'); if (PAD.focus) setFocus(null); } }, { passive: true, capture: true }); });
+  // Settings: controller options
+  function padSettings() {
+    if (!/^#settings/.test(location.hash)) return;
+    var card = document.querySelector('.bv-set-card'); if (!card || card.querySelector('[data-k="bvpad"]')) return;
+    var c = padCfg(), row = document.createElement('div'); row.className = 'bv-set-row bv-pad-set'; row.dataset.k = 'bvpad';
+    row.innerHTML = '<span>\uD83C\uDFAE Controller<small>Works with PS5 DualSense, PS4, Xbox and most USB or Bluetooth gamepads. Connect it, then press any button.</small></span>' +
+      '<div class="bv-pad-opts"><label><input type="checkbox" data-p="invertY"' + (c.invertY ? ' checked' : '') + '> Invert camera up/down</label>' +
+      '<label><input type="checkbox" data-p="hints"' + (c.hints ? ' checked' : '') + '> Show button hints in games</label>' +
+      '<label>Camera speed <input type="range" min="0.4" max="2" step="0.1" value="' + c.sens + '" data-p="sens"></label>' +
+      '<button class="bv-btn small" data-pad-help>Show controls</button></div>';
+    row.addEventListener('change', function (e) { var k = e.target.dataset.p; if (!k) return; setPadCfg(k, e.target.type === 'checkbox' ? e.target.checked : +e.target.value); });
+    row.addEventListener('input', function (e) { if (e.target.dataset.p === 'sens') setPadCfg('sens', +e.target.value); });
+    row.querySelector('[data-pad-help]').onclick = function () { padHelp(); };
+    card.appendChild(row);
+  }
+  function padHelp() {
+    var g = glyphs(), rows = [[g.A, 'Jump / select'], [g.B, 'Back (in menus) \u00B7 Q (in games)'], [g.X, 'Interact (E)'], [g.Y, 'Save replay'], ['Left stick', 'Move / move the highlight'], ['Right stick', 'Turn the camera / scroll'], ['D-pad \u2191\u2193', 'Zoom in and out'], [g.R2, 'Use tool / click'], [g.L2, 'Shift lock / sprint (Shift)'], [g.L1 + ' / ' + g.R1, 'Switch tools \u00B7 switch tabs in menus'], [g.R3, 'First person on/off'], [g.L3, 'F key'], [g.SELECT, 'Record a clip'], [g.START, 'Game menu']];
+    var bg = document.createElement('div'); bg.className = 'bv-dialog-bg';
+    bg.innerHTML = '<div class="bv-dialog bv-pad-help"><h3>\uD83C\uDFAE Controller controls</h3><div class="grid">' + rows.map(function (r) { return '<b>' + r[0] + '</b><span>' + r[1] + '</span>'; }).join('') + '</div><div class="btns"><button class="bv-btn primary" data-d="close">Got it</button></div></div>';
+    bg.addEventListener('click', function (e) { if (e.target === bg || e.target.closest('[data-d]')) bg.remove(); });
+    document.body.appendChild(bg); stop(bg);
+  }
+  window.__bvPadHelp = padHelp; window.__bvPad = PAD;
+  new MutationObserver(function () { padSettings(); }).observe(document.documentElement, { childList: true, subtree: true });
 
 })();
 </script>

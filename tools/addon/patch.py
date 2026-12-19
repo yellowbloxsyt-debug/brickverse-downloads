@@ -44,7 +44,7 @@ rep('meta:{name:t.name,description:t.description,genre:t.genre,published:t.publi
 rep('return e5||(e5=n.createGain(),e5.gain.value=G6,e5.connect(n.destination)),e5}', 'return e5||(e5=n.createGain(),e5.gain.value=G6,e5.connect(n.destination),window.__bvAudio={ctx:n,master:e5}),e5}')
 rep('obby:"\\u{1F3C1}",platformer2d:"\\u{1F344}"}[i.id]}', 'obby:"\\u{1F3C1}",platformer2d:"\\u{1F344}",vr:"\\u{1F97D}"}[i.id]||"\\u2728"}')
 # version
-rep('window.BV_VERSION="1.18.0"', 'window.BV_VERSION="1.21.0"')
+rep('window.BV_VERSION="1.18.0"', 'window.BV_VERSION="1.22.0"')
 # styles + add-on script
 css = open('addon.css', encoding='utf-8').read()
 i = s.find('</style>'); s = s[:i] + css + s[i:]

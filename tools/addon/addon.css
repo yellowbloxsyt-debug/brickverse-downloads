@@ -104,3 +104,13 @@
 .bv-clip-side button:hover span { transform: scale(1.08); }
 .bv-clip-side button.on span { background: rgba(255,50,90,.85); }
 .bv-watch-clips { margin: 12px 8px 0 0; }
+.bv-pad-focus { outline: 3px solid #5ad1ff !important; outline-offset: 3px; box-shadow: 0 0 0 6px rgba(90,209,255,.25), 0 0 26px rgba(90,209,255,.55) !important; border-radius: 12px; transition: outline-offset .12s; }
+.bv-pad-on, .bv-pad-on * { cursor: none !important; }
+.bv-pad-hint { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); z-index: 31; padding: 8px 16px; border-radius: 999px; background: rgba(10,16,36,.78); border: 1px solid rgba(90,209,255,.45); color: #e8f6ff; font: 500 13px system-ui, sans-serif; white-space: nowrap; max-width: 96vw; overflow: hidden; text-overflow: ellipsis; backdrop-filter: blur(8px); transition: opacity .8s; }
+.bv-pad-hint b { color: #5ad1ff; }
+.bv-pad-hint.fade { opacity: 0; }
+.bv-pad-set { flex-wrap: wrap; }
+.bv-pad-opts { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 13px; }
+.bv-pad-opts label { display: flex; gap: 6px; align-items: center; }
+.bv-pad-help .grid { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 12px 0; font-size: 14px; }
+.bv-pad-help .grid b { min-width: 70px; padding: 3px 10px; border-radius: 8px; background: rgba(90,209,255,.15); color: #8fe0ff; text-align: center; }
