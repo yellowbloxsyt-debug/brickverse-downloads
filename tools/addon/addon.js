@@ -45,13 +45,15 @@
   function optText(k, v) { var c = CATS.find(function (c) { return c.k === k; }); var o = c && c.opts.find(function (o) { return o[0] === v; }); return o ? o[1] : ''; }
   window.__bvCleanLabels = clean;
   window.__bvRateChip = function (g) {
-    var a = age(labelsOf(g)); if (!a) return '';
-    return '<span class="tag rate-tag rate-' + (a === 'All ages' ? 'all' : a === '9+' ? 'nine' : 'teen') + '" title="Content rating">' + a + '</span>';
+    var ic = window.__bvIconOf && window.__bvIconOf(g), icon = ic ? '<img class="bv-gicon" src="' + ic + '" alt="" loading="lazy">' : '';
+    var a = age(labelsOf(g)); if (!a) return icon;
+    return icon + '<span class="tag rate-tag rate-' + (a === 'All ages' ? 'all' : a === '9+' ? 'nine' : 'teen') + '" title="Content rating">' + a + '</span>';
   };
   window.__bvLabelsUI = function (meta) {
     var l = clean(meta.labels) || {};
     var shop = (meta.products || []).length > 0;
-    return '<fieldset class="bv-rate-fs"><legend>\uD83C\uDFF7\uFE0F Content rating <small>Tell players what\u2019s in your game. It sets the age label on your game card.</small></legend>' +
+    setTimeout(function () { var app = window.__bvApp; var root = document.querySelector('.bv-icon-fs'); if (root) window.__bvWireIcon(root.parentNode, app && app.studio); }, 0);
+    return window.__bvIconUI(meta) + '<fieldset class="bv-rate-fs"><legend>\uD83C\uDFF7\uFE0F Content rating <small>Tell players what\u2019s in your game. It sets the age label on your game card.</small></legend>' +
       CATS.map(function (c) {
         return '<label>' + ICON[c.k] + ' ' + c.name + '<select data-rate="' + c.k + '">' + c.opts.map(function (o) { return '<option value="' + o[0] + '"' + ((l[c.k] || c.opts[0][0]) === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>';
       }).join('') +
@@ -62,6 +64,7 @@
     root.querySelectorAll('[data-rate]').forEach(function (s) { o[s.dataset.rate] = s.value; });
     o.shop = !!(meta && meta.products && meta.products.length);
     var rm = root.querySelector('[data-remix]'); if (rm && meta) meta.remix = rm.checked;
+    var ic = root.querySelector('[data-icon]'); if (ic && meta) meta.icon = cleanIcon(ic.value) || null;
     return clean(o);
   };
   async function flags(id) {
@@ -593,4 +596,368 @@
     if (app && app._profile && !app.player && !app.studio && document.querySelector('.bv-app')) { setTimeout(function () { if (!window.__bvApp.player && !window.__bvApp.studio) window.__bvDaily(window.__bvApp); }, 1500); return; }
     setTimeout(waitDaily, 1000);
   })();
+
+  /* ------------------------------------------------------------------ */
+  /* 7. Custom game icons                                                */
+  /* ------------------------------------------------------------------ */
+  function cleanIcon(v) { return typeof v === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v) && v.length < 90000 ? v : null; }
+  window.__bvCleanIcon = cleanIcon;
+  function squareJpeg(src, size) {
+    var w = src.naturalWidth || src.width, h = src.naturalHeight || src.height, s = Math.min(w, h);
+    var c = document.createElement('canvas'); c.width = c.height = size;
+    var x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
+    x.drawImage(src, (w - s) / 2, (h - s) / 2, s, s, 0, 0, size, size);
+    return c.toDataURL('image/jpeg', 0.82);
+  }
+  window.__bvIconUI = function (meta) {
+    var ic = cleanIcon(meta.icon);
+    return '<fieldset class="bv-icon-fs"><legend>\uD83D\uDDBC\uFE0F Game icon <small>A square picture that shows on your game card, like an app icon.</small></legend>' +
+      '<div class="bv-icon-row"><div class="bv-icon-pv">' + (ic ? '<img src="' + ic + '" alt="">' : '<span>No icon</span>') + '</div>' +
+      '<div class="bv-icon-btns"><label class="bv-btn">Upload picture<input type="file" accept="image/*" hidden data-icon-file></label>' +
+      '<button type="button" class="bv-btn" data-icon-shot>Use a screenshot</button>' +
+      '<button type="button" class="bv-btn" data-icon-clear' + (ic ? '' : ' hidden') + '>Remove</button>' +
+      '<small class="bv-icon-msg"></small></div></div><input type="hidden" data-icon value="' + (ic || '') + '"></fieldset>';
+  };
+  window.__bvWireIcon = function (root, st) {
+    var fs = root.querySelector('.bv-icon-fs'); if (!fs || fs.dataset.wired) return; fs.dataset.wired = 1;
+    var hid = fs.querySelector('[data-icon]'), pv = fs.querySelector('.bv-icon-pv'), msg = fs.querySelector('.bv-icon-msg'), clr = fs.querySelector('[data-icon-clear]');
+    async function setIcon(url) {
+      msg.textContent = 'Checking picture\u2026';
+      try { var r = X().lY ? await X().lY(url) : { ok: true }; if (!r.ok) { msg.textContent = r.reason || 'That picture was blocked.'; return; } } catch (e) {}
+      hid.value = url; pv.innerHTML = '<img src="' + url + '" alt="">'; clr.hidden = false; msg.textContent = 'Looks great! Press Save to keep it.';
+    }
+    fs.querySelector('[data-icon-file]').onchange = async function () {
+      var f = this.files[0]; this.value = ''; if (!f) return;
+      try { var im = await loadImg(f); setIcon(squareJpeg(im, 256)); } catch (e) { msg.textContent = e.message; }
+    };
+    fs.querySelector('[data-icon-shot]').onclick = function () {
+      try {
+        var url = st && st.renderer && st.renderer.screenshot && st.renderer.screenshot();
+        if (!url) { msg.textContent = 'Couldn\u2019t take a screenshot here.'; return; }
+        var im = new Image(); im.onload = function () { setIcon(squareJpeg(im, 256)); }; im.src = url;
+      } catch (e) { msg.textContent = e.message; }
+    };
+    clr.onclick = function () { hid.value = ''; pv.innerHTML = '<span>No icon</span>'; clr.hidden = true; msg.textContent = ''; };
+  };
+  function iconOf(g) { return g ? cleanIcon(g.icon || (g.meta && g.meta.icon)) : null; }
+  window.__bvIconOf = iconOf;
+
+  /* ------------------------------------------------------------------ */
+  /* 8. More badges for the Brickverse games                             */
+  /* ------------------------------------------------------------------ */
+  var LUA_HEAD = 'local Players = game:GetService("Players")\nlocal BadgeService = game:GetService("BadgeService")\n' +
+    'local function give(player, id) pcall(function() BadgeService:AwardBadge(player.UserId, id) end) end\n' +
+    'local function stat(player, name) local ls = player:WaitForChild("leaderstats", 30) return ls and ls:WaitForChild(name, 30) end\n' +
+    'local function each(fn) Players.PlayerAdded:Connect(fn) for _, p in ipairs(Players:GetPlayers()) do task.spawn(fn, p) end end\n' +
+    'local function root(player) local c = player.Character return c and c:FindFirstChild("HumanoidRootPart") end\n';
+  var L = {
+    time: function (id, secs) { return 'each(function(player) task.wait(' + secs + ') if player.Parent then give(player, ' + id + ') end end)\n'; },
+    stat: function (id, name, n) { return 'each(function(player) local s = stat(player, "' + name + '") if not s then return end local function chk(v) if v >= ' + n + ' then give(player, ' + id + ') end end chk(s.Value) s.Changed:Connect(chk) end)\n'; },
+    quick: function (id, name, n, secs) { return 'each(function(player) local t0 = os.clock() local s = stat(player, "' + name + '") if not s then return end s.Changed:Connect(function(v) if v >= ' + n + ' and os.clock() - t0 <= ' + secs + ' then give(player, ' + id + ') end end) end)\n'; },
+    walk: function (id, studs) { return 'each(function(player) local total, last = 0, nil while player.Parent do task.wait(0.5) local r = root(player) if r then if last then local d = (r.Position - last).Magnitude if d < 30 then total = total + d end end last = r.Position if total >= ' + studs + ' then give(player, ' + id + ') return end end end end)\n'; },
+    launch: function (id, studs) { return 'each(function(player) local last = nil while player.Parent do task.wait(0.25) local r = root(player) if r then if last and (r.Position - last).Magnitude >= ' + studs + ' then give(player, ' + id + ') return end last = r.Position end end end)\n'; },
+    height: function (id, y) { return 'each(function(player) while player.Parent do task.wait(0.3) local r = root(player) if r and r.Position.Y >= ' + y + ' then give(player, ' + id + ') return end end end)\n'; },
+    join: function (id) { return 'each(function(player) task.wait(2) give(player, ' + id + ') end)\n'; }
+  };
+  var EXTRA = {
+    'sample-obby': [[3, 'Lava Dodger', '\uD83D\uDD25', 'Reach stage 5', L.stat(3, 'Stage', 5)], [4, 'Triple Champion', '\uD83C\uDFC6', 'Win the tower 3 times', L.stat(4, 'Wins', 3)], [5, 'Speedy Climber', '\u26A1', 'Reach stage 3 within 90 seconds', L.quick(5, 'Stage', 3, 90)], [6, 'Tower Regular', '\u23F0', 'Play for 10 minutes in one visit', L.time(6, 600)]],
+    'sample-coins': [[4, 'Coin Hoarder', '\uD83D\uDCB0', 'Collect 250 coins', L.stat(4, 'Coins', 250)], [5, 'Quick Hands', '\u26A1', 'Grab 10 coins within 30 seconds', L.quick(5, 'Coins', 10, 30)], [6, 'Park Explorer', '\uD83D\uDC5F', 'Walk 2,000 studs', L.walk(6, 2000)], [7, 'Park Regular', '\u23F0', 'Play for 10 minutes in one visit', L.time(7, 600)]],
+    'sample-zombies': [[5, 'Wave 15', '\uD83C\uDF0A', 'Survive to wave 15', L.stat(5, 'Wave', 15)], [6, 'Zombie Hunter', '\uD83E\uDDDF', 'Knock out 100 zombies', L.stat(6, 'KOs', 100)], [7, 'Fast Fighter', '\u26A1', 'Knock out 5 zombies within 60 seconds', L.quick(7, 'KOs', 5, 60)], [8, 'Arena Veteran', '\u23F0', 'Play for 15 minutes in one visit', L.time(8, 900)]],
+    'sample-doors': [[3, 'Brave Soul', '\uD83D\uDD6F\uFE0F', 'Stay in the hotel for 5 minutes', L.time(3, 300)], [4, 'Night Shift', '\uD83C\uDF19', 'Stay in the hotel for 15 minutes', L.time(4, 900)], [5, 'Hallway Wanderer', '\uD83D\uDEAA', 'Walk 1,500 studs through the hotel', L.walk(5, 1500)]],
+    'sample-physics': [[4, 'Launched!', '\uD83D\uDE80', 'Get flung really fast', L.launch(4, 18)], [5, 'Stratosphere', '\uD83C\uDF0C', 'Fly higher than 150 studs', L.height(5, 150)], [6, 'Mad Scientist', '\u23F0', 'Experiment for 10 minutes in one visit', L.time(6, 600)]],
+    'sample-town': [[4, 'Town Explorer', '\uD83D\uDDFA\uFE0F', 'Walk 2,500 studs around town', L.walk(4, 2500)], [5, 'Local', '\uD83C\uDFE0', 'Hang out for 10 minutes in one visit', L.time(5, 600)], [6, 'Rooftop View', '\uD83C\uDF06', 'Climb higher than 40 studs', L.height(6, 40)]],
+    'sample-garden': [[5, 'Rich Farmer', '\uD83E\uDD11', 'Have 5,000 coins', L.stat(5, 'Coins', 5000)], [6, 'Green Thumb', '\u23F0', 'Garden for 15 minutes in one visit', L.time(6, 900)], [7, 'Farm Walker', '\uD83D\uDC5F', 'Walk 1,500 studs', L.walk(7, 1500)]],
+    'sample-vr': [[1, 'VR Rookie', '\uD83E\uDD7D', 'Step into the VR Playground', L.join(1)], [2, 'Playground Regular', '\u23F0', 'Play for 10 minutes in one visit', L.time(2, 600)], [3, 'Playground Explorer', '\uD83D\uDC5F', 'Walk 800 studs', L.walk(3, 800)]]
+  };
+  function addExtraBadges(gid, d) {
+    var ex = EXTRA[gid]; if (!ex || !d || !d.root || d.__bvExtra) return d;
+    d.meta = d.meta || {}; var have = (d.meta.badges || []).map(function (b) { return b.id; });
+    var add = ex.filter(function (b) { return have.indexOf(b[0]) < 0; }); if (!add.length) return d;
+    d.meta.badges = (d.meta.badges || []).concat(add.map(function (b) { return { id: b[0], name: b[1], icon: b[2], desc: b[3] }; }));
+    var mx = 0; (function w(n) { if (typeof n.id === 'number' && n.id > mx) mx = n.id; (n.ch || []).forEach(w); })(d.root);
+    var sss = (d.root.ch || []).find(function (c) { return c.c === 'ServerScriptService'; });
+    if (sss) { sss.ch = sss.ch || []; sss.ch.push({ c: 'Script', id: mx + 1, p: { Name: 'MoreBadges', Source: '-- More badges added in Brickverse 1.21\n' + LUA_HEAD + add.map(function (b) { return b[4]; }).join('') } }); }
+    d.__bvExtra = 1; return d;
+  }
+  window.__bvExtraBadges = EXTRA;
+  (function hookGameData() {
+    var app = window.__bvApp;
+    if (!app || !app.gameData) { setTimeout(hookGameData, 300); return; }
+    if (app.__bvHooked) return; app.__bvHooked = 1;
+    var orig = app.gameData.bind(app);
+    app.gameData = async function (g) { var d = await orig(g); return g && g.sample ? addExtraBadges(g.id, d) : d; };
+    if (app.gameBadges) {
+      var ob = app.gameBadges.bind(app);
+      app.gameBadges = async function (g) {
+        var list = await ob(g); if (!g || !g.sample || !EXTRA[g.id]) return list;
+        list = (list || []).slice(); var have = list.map(function (b) { return b.id; });
+        EXTRA[g.id].forEach(function (b) { if (have.indexOf(b[0]) < 0) list.push({ id: b[0], name: b[1], icon: b[2], desc: b[3] }); });
+        return list;
+      };
+    }
+  })();
+
+
+  /* ------------------------------------------------------------------ */
+  /* 9. Replays, recording and Clips (short gameplay videos)             */
+  /* ------------------------------------------------------------------ */
+  var REC_W = 854, REC_H = 480, BITRATE = 900000, SEG = 15000, MAX_UP = 60, CHUNK = 900000;
+  window.__bvReplayOn = function () { try { return localStorage.getItem('bv_replay') !== 'off'; } catch (e) { return true; } };
+  function pickMime() {
+    var opts = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
+    if (!window.MediaRecorder) return null;
+    for (var i = 0; i < opts.length; i++) if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(opts[i])) return opts[i];
+    return '';
+  }
+  var V = { rt: null, cv: null, ctx: null, stream: null, rolls: [], rollTimer: 0, manual: null, hud: null, gameName: '' };
+  function attachCapture(rt) {
+    var three = rt.renderer && rt.renderer.three; if (!three || !three.domElement) return false;
+    V.cv = document.createElement('canvas'); V.cv.width = REC_W; V.cv.height = REC_H; V.ctx = V.cv.getContext('2d');
+    var src = three.domElement, origRender = three.render;
+    if (!three.__bvWrapped) {
+      three.__bvWrapped = origRender;
+      three.render = function (scene, cam) {
+        var r = origRender.apply(this, arguments);
+        if (V.ctx && (V.rolls.length || V.manual) && cam === rt.renderer.camera) {
+          try {
+            var sw = src.width, sh = src.height, ar = REC_W / REC_H, cw = sw, ch = sw / ar; if (ch > sh) { ch = sh; cw = sh * ar; }
+            V.ctx.drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, REC_W, REC_H);
+            V.ctx.font = '600 15px system-ui, sans-serif'; V.ctx.fillStyle = 'rgba(0,0,0,.35)'; var tw = V.ctx.measureText('Brickverse \u00B7 ' + V.gameName).width;
+            V.ctx.fillRect(REC_W - tw - 22, REC_H - 32, tw + 14, 24); V.ctx.fillStyle = '#fff'; V.ctx.fillText('Brickverse \u00B7 ' + V.gameName, REC_W - tw - 15, REC_H - 15);
+          } catch (e) {}
+        }
+        return r;
+      };
+    }
+    V.stream = V.cv.captureStream(30);
+    ensureAudio();
+    return true;
+  }
+  function ensureAudio() {
+    try {
+      var A = window.__bvAudio; if (!A || V.audioDest || !V.stream || !A.ctx.createMediaStreamDestination) return;
+      var dest = A.ctx.createMediaStreamDestination(); A.master.connect(dest);
+      dest.stream.getAudioTracks().forEach(function (t) { V.stream.addTrack(t); }); V.audioDest = { out: A.master, dest: dest };
+    } catch (e) {}
+  }
+  function newRecorder() {
+    ensureAudio();
+    var mime = pickMime(); if (mime === null) return null;
+    var mr; try { mr = new MediaRecorder(V.stream, mime ? { mimeType: mime, videoBitsPerSecond: BITRATE } : { videoBitsPerSecond: BITRATE }); } catch (e) { return null; }
+    var r = { mr: mr, chunks: [], t0: Date.now(), mime: mr.mimeType || mime || 'video/webm' };
+    mr.ondataavailable = function (e) { if (e.data && e.data.size) r.chunks.push(e.data); };
+    mr.start(1000); return r;
+  }
+  function stopRec(r) {
+    return new Promise(function (res) {
+      if (!r || r.mr.state === 'inactive') return res(r && r.chunks.length ? new Blob(r.chunks, { type: r.mime }) : null);
+      r.mr.onstop = function () { res(new Blob(r.chunks, { type: r.mime })); };
+      try { r.mr.stop(); } catch (e) { res(null); }
+    });
+  }
+  function rollTick() {
+    if (!V.stream || !window.__bvReplayOn()) return;
+    // keep two overlapping recorders: the oldest always holds the last 15-30 seconds
+    var now = Date.now();
+    V.rolls = V.rolls.filter(function (r) { if (now - r.t0 > SEG * 2 + 1500) { try { r.mr.stop(); } catch (e) {} return false; } return true; });
+    if (!V.rolls.length || now - V.rolls[V.rolls.length - 1].t0 >= SEG) { var r = newRecorder(); if (r) V.rolls.push(r); }
+  }
+  function startSession(rt) {
+    V.rt = rt; V.gameName = (rt.meta && rt.meta.name) || ((window.__bvApp.findGame && window.__bvApp.findGame(rt.gameId)) || {}).name || 'Brickverse';
+    if (pickMime() === null || !attachCapture(rt)) return;
+    V.hud = recHud(); rollTick(); V.rollTimer = setInterval(rollTick, 1000);
+  }
+  function endRecSession() {
+    clearInterval(V.rollTimer); V.rolls.forEach(function (r) { try { r.mr.stop(); } catch (e) {} }); V.rolls = [];
+    if (V.manual) { try { V.manual.mr.stop(); } catch (e) {} V.manual = null; }
+    try { if (V.audioDest) V.audioDest.out.disconnect(V.audioDest.dest); } catch (e) {}
+    if (V.stream) V.stream.getTracks().forEach(function (t) { t.stop(); });
+    if (V.hud) V.hud.remove();
+    V.rt = null; V.stream = null; V.cv = null; V.ctx = null; V.hud = null; V.audioDest = null;
+  }
+  function recHud() {
+    var host = document.querySelector('.bv-play-root, .bv-player, .bv-vp') || document.body;
+    var el = document.createElement('div'); el.className = 'bv-rec-hud';
+    el.innerHTML = (window.__bvReplayOn() ? '<button data-rp title="Save the last 15-30 seconds">\u27F2 Save replay</button>' : '') + '<button data-rc title="Record a clip (up to 60 seconds)">\u23FA Record</button>';
+    ['mousedown', 'pointerdown', 'keydown', 'click', 'touchstart'].forEach(function (t) { el.addEventListener(t, function (e) { e.stopPropagation(); }); });
+    var rp = el.querySelector('[data-rp]'), rc = el.querySelector('[data-rc]');
+    if (rp) rp.onclick = async function () {
+      var oldest = V.rolls[0]; if (!oldest) { flash('Replay is warming up \u2014 try again in a few seconds'); return; }
+      V.rolls.shift(); var dur = Math.round((Date.now() - oldest.t0) / 1000);
+      var blob = await stopRec(oldest); if (blob && blob.size) clipDialog(blob, dur, 'replay'); else flash('Couldn\u2019t save that replay');
+      rollTick();
+    };
+    rc.onclick = async function () {
+      if (!V.manual) {
+        V.manual = newRecorder(); if (!V.manual) { flash('Recording isn\u2019t supported in this browser'); return; }
+        rc.classList.add('on'); var t0 = Date.now();
+        V.manualTimer = setInterval(function () { var s = Math.round((Date.now() - t0) / 1000); rc.textContent = '\u23F9 Stop ' + s + 's'; if (s >= MAX_UP) rc.click(); }, 250);
+      } else {
+        clearInterval(V.manualTimer); var r = V.manual; V.manual = null; rc.classList.remove('on'); rc.textContent = '\u23FA Record';
+        var dur2 = Math.round((Date.now() - r.t0) / 1000), blob2 = await stopRec(r); if (blob2 && blob2.size) clipDialog(blob2, dur2, 'record');
+      }
+    };
+    host.appendChild(el); return el;
+  }
+  function flash(t) { var a = window.__bvApp; if (a && a.toast) a.toast(t); }
+  window.__bvRec = V;
+  function blobToB64(blob) { return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { var s = String(fr.result), i = s.indexOf('base64,'); res(i >= 0 ? s.slice(i + 7) : s.split(',').pop()); }; fr.onerror = rej; fr.readAsDataURL(blob); }); }
+  async function uploadClip(blob, dur, title, gid, gname) {
+    var who = await X().Oy(); var app = window.__bvApp;
+    var b64 = await blobToB64(blob), n = Math.ceil(b64.length / CHUNK);
+    if (n > 8) throw new Error('That clip is too big to post. Try a shorter one.');
+    var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    var name = (app && app._profile && (app._profile.displayName || app._profile.name)) || (app && app.user && app.user.name) || 'Player';
+    try { name = (await X().ur('users/' + who.uid + '/public/name').then(function (r) { return r.json(); })) || name; } catch (e) {}
+    var card = { uid: who.uid, by: String(name).slice(0, 30), title: String(title || '').slice(0, 80), game: String(gid || '').slice(0, 64), gameName: String(gname || '').slice(0, 60), dur: Math.min(MAX_UP, dur | 0), n: n, mime: blob.type.split(';')[0], t: Date.now(), ready: false };
+    var put = async function (p, b, m) { var r = await X().ur(p, { method: m || 'PUT', token: who.t, body: b }); if (r && r.ok === false) throw new Error('Upload failed (' + r.status + ')'); return r; };
+    await put('clips/list/' + id, card);
+    for (var i = 0; i < n; i++) await put('clips/data/' + id + '/' + i, b64.slice(i * CHUNK, (i + 1) * CHUNK));
+    await put('clips/list/' + id + '/ready', true);
+    return id;
+  }
+  function clipDialog(blob, dur, kind) {
+    var url = URL.createObjectURL(blob), rt = V.rt || {}, gname = V.gameName, gid = rt.gameId || '';
+    try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
+    var bg = document.createElement('div'); bg.className = 'bv-dialog-bg bv-clip-bg';
+    var canPost = dur <= MAX_UP && blob.size <= CHUNK * 8 * 0.74;
+    bg.innerHTML = '<div class="bv-dialog bv-clipdlg"><h3>' + (kind === 'replay' ? '\u27F2 Your replay' : '\uD83C\uDFAC Your clip') + ' <small>' + dur + 's \u00B7 ' + (blob.size / 1048576).toFixed(1) + ' MB</small></h3>' +
+      '<video src="' + url + '" controls autoplay loop playsinline></video>' +
+      '<input class="bv-input" maxlength="80" placeholder="Give it a title (optional)" data-title>' +
+      '<p class="bv-clip-msg">' + (canPost ? 'Post it to <b>Clips</b> so everyone can watch, or save it to your device.' : 'This one is too long to post (60 seconds max), but you can save it to your device.') + '</p>' +
+      '<div class="btns"><button class="bv-btn" data-d="close">Close</button><button class="bv-btn" data-d="save">\u2B07 Save to device</button>' + (canPost ? '<button class="bv-btn primary" data-d="post">\uD83D\uDE80 Post to Clips</button>' : '') + '</div></div>';
+    document.body.appendChild(bg); stop(bg);
+    var msg = bg.querySelector('.bv-clip-msg');
+    bg.addEventListener('click', async function (e) {
+      var b = e.target.closest('[data-d]'); if (!b) return;
+      if (b.dataset.d === 'close') { bg.remove(); URL.revokeObjectURL(url); }
+      if (b.dataset.d === 'save') { var a = document.createElement('a'); a.href = url; a.download = 'brickverse-' + (gname || 'clip').replace(/[^\w-]+/g, '-').toLowerCase() + '-' + Date.now() + (blob.type.indexOf('mp4') >= 0 ? '.mp4' : '.webm'); document.body.appendChild(a); a.click(); a.remove(); }
+      if (b.dataset.d === 'post') {
+        b.disabled = true; msg.textContent = 'Posting\u2026';
+        try { await uploadClip(blob, dur, bg.querySelector('[data-title]').value, gid, gname); msg.innerHTML = '\u2705 Posted! Find it in <b>\uD83C\uDFAC Clips</b> at the top of the site.'; b.remove(); }
+        catch (err) { b.disabled = false; msg.textContent = /log ?in|sign/i.test(err.message) || !X().Oy ? 'Log in to post clips.' : (err.message || 'Posting failed'); }
+      }
+    });
+  }
+  // hook into the ghost loop's session detection
+  var _tick = tick;
+  tick = function () {
+    _tick();
+    var app = window.__bvApp, P = app && app.player, rt = P && P.rt;
+    if (V.rt && (rt !== V.rt || !V.rt.running)) endRecSession();
+    if (!V.rt && rt && rt.running && !rt.studio && rt.gameId && !(rt.vr && rt.vr.active) && rt.renderer && rt.renderer.three) startSession(rt);
+  };
+
+  /* Clips feed: swipe through short gameplay videos */
+  async function fetchClips() {
+    var r = await X().ur('clips/list', { extra: '&orderBy=%22t%22&limitToLast=60' }); var j = await r.json() || {};
+    return Object.keys(j).map(function (k) { return Object.assign({ id: k }, j[k]); }).filter(function (c) { return c.ready; }).sort(function (a, b) { return b.t - a.t; });
+  }
+  async function clipBlobUrl(c) {
+    var parts = []; for (var i = 0; i < c.n; i++) { var r = await X().ur('clips/data/' + c.id + '/' + i); parts.push(await r.json() || ''); }
+    var bin = atob(parts.join('')), u8 = new Uint8Array(bin.length); for (var k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k);
+    return URL.createObjectURL(new Blob([u8], { type: c.mime || 'video/webm' }));
+  }
+  window.__bvClips = async function (filterGame) {
+    if (document.querySelector('.bv-clips')) return;
+    var app = window.__bvApp, me = null; try { me = await X().Oy(); } catch (e) {}
+    var ov = document.createElement('div'); ov.className = 'bv-clips';
+    ov.innerHTML = '<div class="bv-clips-top"><b>\uD83C\uDFAC Clips</b>' + (filterGame ? '<span>from ' + esc(filterGame.name) + '</span>' : '<span>Cool moments from Brickverse players</span>') + '<button data-x title="Close">\u2715</button></div><div class="bv-clips-feed"><div class="bv-clips-empty">Loading clips\u2026</div></div>';
+    document.body.appendChild(ov); stop(ov);
+    var feed = ov.querySelector('.bv-clips-feed');
+    ov.querySelector('[data-x]').onclick = function () { ov.querySelectorAll('video').forEach(function (v) { v.pause(); if (v.src) URL.revokeObjectURL(v.src); }); ov.remove(); document.removeEventListener('keydown', key, true); };
+    var key = function (e) { if (e.key === 'Escape') ov.querySelector('[data-x]').click(); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); feed.scrollBy({ top: (e.key === 'ArrowDown' ? 1 : -1) * feed.clientHeight, behavior: 'smooth' }); } };
+    document.addEventListener('keydown', key, true);
+    var clips; try { clips = await fetchClips(); } catch (e) { clips = []; }
+    if (filterGame) clips = clips.filter(function (c) { return c.game === filterGame.id; });
+    if (!clips.length) { feed.innerHTML = '<div class="bv-clips-empty">No clips yet' + (filterGame ? ' for this game' : '') + '.<br><small>Play a game, press <b>\u27F2 Save replay</b> or <b>\u23FA Record</b>, then post it here!</small></div>'; return; }
+    feed.innerHTML = clips.map(function (c) {
+      var mine = me && me.uid === c.uid, admin = app && app.isAdmin;
+      return '<section class="bv-clip" data-id="' + esc(c.id) + '"><div class="bv-clip-stage"><video playsinline loop muted preload="none"></video><div class="bv-clip-load">\u23F3</div><button class="bv-clip-sound" data-snd>\uD83D\uDD07 Tap for sound</button></div>' +
+        '<div class="bv-clip-info"><b>@' + esc(c.by || 'player') + '</b>' + (c.title ? '<p>' + esc(c.title) + '</p>' : '') + (c.gameName ? '<span>\uD83C\uDFAE ' + esc(c.gameName) + '</span>' : '') + '</div>' +
+        '<div class="bv-clip-side"><button data-like><span>\u2764\uFE0F</span><small>0</small></button>' + (c.game && app.findGame && app.findGame(c.game) ? '<button data-play><span>\u25B6\uFE0F</span><small>Play</small></button>' : '') +
+        '<button data-dl><span>\u2B07\uFE0F</span><small>Save</small></button>' + (mine || admin ? '<button data-del><span>\uD83D\uDDD1\uFE0F</span><small>Delete</small></button>' : '<button data-rep><span>\uD83D\uDEA9</span><small>Report</small></button>') + '</div></section>';
+    }).join('');
+    var byId = {}; clips.forEach(function (c) { byId[c.id] = c; });
+    async function likes(sec) {
+      try { var r = await X().ur('clips/likes/' + sec.dataset.id, { extra: '&shallow=true' }); var j = await r.json() || {}; var n = Object.keys(j).length; var b = sec.querySelector('[data-like]'); b.querySelector('small').textContent = n; if (me && j[me.uid]) b.classList.add('on'); } catch (e) {}
+    }
+    var io = new IntersectionObserver(function (ents) {
+      ents.forEach(async function (en) {
+        var sec = en.target, v = sec.querySelector('video');
+        if (en.isIntersecting && en.intersectionRatio > 0.6) {
+          if (!v.src && !sec.dataset.loading) {
+            sec.dataset.loading = 1; likes(sec);
+            try { v.src = await clipBlobUrl(byId[sec.dataset.id]); sec.querySelector('.bv-clip-load').remove(); } catch (e) { sec.querySelector('.bv-clip-load').textContent = 'Couldn\u2019t load this clip'; }
+          }
+          v.play && v.play().catch(function () {});
+        } else if (v.pause) v.pause();
+      });
+    }, { root: feed, threshold: [0, 0.6, 1] });
+    feed.querySelectorAll('.bv-clip').forEach(function (s) { io.observe(s); });
+    feed.addEventListener('click', async function (e) {
+      var sec = e.target.closest('.bv-clip'); if (!sec) return; var c = byId[sec.dataset.id], v = sec.querySelector('video');
+      if (e.target.closest('[data-snd]') || e.target === v) { v.muted = !v.muted; sec.querySelector('[data-snd]').textContent = v.muted ? '\uD83D\uDD07 Tap for sound' : '\uD83D\uDD0A'; return; }
+      if (e.target.closest('[data-like]')) {
+        if (!me) { flash('Log in to like clips'); return; }
+        var b = e.target.closest('[data-like]'), on = !b.classList.contains('on'), sm = b.querySelector('small');
+        b.classList.toggle('on', on); sm.textContent = Math.max(0, (+sm.textContent || 0) + (on ? 1 : -1));
+        try { await X().ur('clips/likes/' + c.id + '/' + me.uid, { method: on ? 'PUT' : 'DELETE', token: me.t, body: on ? true : undefined }); } catch (err) {}
+        return;
+      }
+      if (e.target.closest('[data-play]')) { ov.querySelector('[data-x]').click(); app.details ? app.details(c.game) : app.play(app.findGame(c.game)); return; }
+      if (e.target.closest('[data-dl]')) { if (!v.src) return; var a = document.createElement('a'); a.href = v.src; a.download = 'brickverse-clip-' + c.id + (String(c.mime).indexOf('mp4') >= 0 ? '.mp4' : '.webm'); document.body.appendChild(a); a.click(); a.remove(); return; }
+      if (e.target.closest('[data-rep]')) {
+        if (!me) { flash('Log in to report clips'); return; }
+        try { await X().ur('clips/reports/' + c.id + '/' + me.uid, { method: 'PUT', token: me.t, body: { t: Date.now() } }); flash('Thanks \u2014 we\u2019ll take a look.'); } catch (err) {}
+        return;
+      }
+      if (e.target.closest('[data-del]')) {
+        if (!confirm('Delete this clip for everyone?')) return;
+        try { await X().ur('clips/data/' + c.id, { method: 'DELETE', token: me.t }); await X().ur('clips/list/' + c.id, { method: 'DELETE', token: me.t }); sec.remove(); flash('Clip deleted'); } catch (err) { flash('Couldn\u2019t delete it'); }
+      }
+    });
+  };
+  // "Clips" button in the top bar
+  function navButton() {
+    var nav = document.querySelector('.bv-nav'); if (!nav || nav.querySelector('.bv-clips-nav')) return;
+    var b = document.createElement('a'); b.className = 'bv-clips-nav'; b.href = 'javascript:void 0'; b.innerHTML = '\uD83C\uDFAC <span>Clips</span>';
+    b.onclick = function (e) { e.preventDefault(); window.__bvClips(); };
+    var links = nav.querySelectorAll('a[href^="#"]:not(.bv-brand)'), last = links[links.length - 1];
+    if (last && last.parentNode) last.parentNode.insertBefore(b, last.nextSibling); else nav.appendChild(b);
+  }
+  // Settings: turn instant replay on or off
+  function settingsRow() {
+    if (!/^#settings/.test(location.hash)) return;
+    var card = document.querySelector('.bv-set-card'); if (!card || card.querySelector('[data-k="bvreplay"]')) return;
+    var row = document.createElement('div'); row.className = 'bv-set-row';
+    row.innerHTML = '<span>Instant replay<small>Keeps the last 15\u201330 seconds of every game so you can save cool moments. Only the game screen is recorded \u2014 never your camera or microphone.</small></span><input type="checkbox" data-k="bvreplay"' + (window.__bvReplayOn() ? ' checked' : '') + '>';
+    row.querySelector('input').onchange = function () { try { localStorage.setItem('bv_replay', this.checked ? 'on' : 'off'); } catch (e) {} flash(this.checked ? 'Instant replay is on' : 'Instant replay is off'); };
+    card.appendChild(row);
+  }
+  // "Watch clips" on game pages
+  var _rd = window.__bvRateDetails;
+  window.__bvRateDetails = function (dlg, g, app) {
+    _rd(dlg, g, app);
+    try {
+      var ic = iconOf(g), h = dlg.querySelector('h2, h3');
+      if (ic && h && !dlg.querySelector('.bv-gicon-big')) { var im = document.createElement('img'); im.className = 'bv-gicon-big'; im.src = ic; im.alt = ''; h.prepend(im); }
+      if (g.remote || g.sample) {
+        var w = document.createElement('button'); w.className = 'bv-btn bv-watch-clips'; w.textContent = '\uD83C\uDFAC Watch clips';
+        w.onclick = function (e) { e.stopPropagation(); window.__bvClips(g); };
+        var box = dlg.querySelector('.bv-remix-sec') || dlg.querySelector('.bv-rate-sec');
+        if (box) box.parentNode.insertBefore(w, box); else (dlg.querySelector('.bv-dialog') || dlg).appendChild(w);
+      }
+    } catch (e) {}
+  };
+  function myGameIcons() {
+    var cards = document.querySelectorAll('.bv-mg[data-id]:not([data-ic])'); if (!cards.length || !X().bi) return;
+    var list = []; try { list = X().bi.list() || []; } catch (e) {}
+    cards.forEach(function (c) {
+      c.dataset.ic = 1; var g = list.find(function (x) { return x.id === c.dataset.id; }), ic = g && cleanIcon(g.icon), box = c.querySelector('.img');
+      if (ic && box) { box.style.position = 'relative'; box.insertAdjacentHTML('beforeend', '<img class="bv-gicon" src="' + ic + '" alt="">'); }
+    });
+  }
+  new MutationObserver(function () { navButton(); settingsRow(); myGameIcons(); }).observe(document.documentElement, { childList: true, subtree: true });
+
 })();

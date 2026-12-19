@@ -130,6 +130,45 @@
           ".validate": "newData.hasChildren(['amt','from','t']) && newData.child('amt').isNumber() && newData.child('amt').val() >= 1 && newData.child('amt').val() <= 9000 && newData.child('from').val() === auth.uid && newData.child('t').isNumber() && (!newData.child('what').exists() || (newData.child('what').isString() && newData.child('what').val().length <= 80)) && (!newData.child('gid').exists() || (newData.child('gid').isString() && newData.child('gid').val().length <= 64))"
         }
       }
+    },
+    "clips": {
+      "list": {
+        ".read": true,
+        ".indexOn": [
+          "t"
+        ],
+        "$id": {
+          ".write": "auth != null && $id.length <= 40 && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid) || (auth != null && auth.token.email === 'w_dev@players.brickverse.app' && !newData.exists()))",
+          ".validate": "newData.hasChildren(['uid','by','dur','n','t','ready']) && newData.child('uid').isString() && newData.child('by').isString() && newData.child('by').val().length <= 30 && newData.child('dur').isNumber() && newData.child('dur').val() <= 60 && newData.child('n').isNumber() && newData.child('n').val() >= 1 && newData.child('n').val() <= 8 && newData.child('t').isNumber() && newData.child('ready').isBoolean() && (!newData.child('title').exists() || (newData.child('title').isString() && newData.child('title').val().length <= 80)) && (!newData.child('game').exists() || (newData.child('game').isString() && newData.child('game').val().length <= 64)) && (!newData.child('gameName').exists() || (newData.child('gameName').isString() && newData.child('gameName').val().length <= 60)) && (!newData.child('mime').exists() || (newData.child('mime').isString() && newData.child('mime').val().length <= 20))"
+        }
+      },
+      "data": {
+        ".read": true,
+        "$id": {
+          ".write": "auth != null && ((root.child('clips/list/' + $id + '/uid').val() === auth.uid) || (auth != null && auth.token.email === 'w_dev@players.brickverse.app' && !newData.exists()))",
+          "$i": {
+            ".validate": "newData.isString() && newData.val().length <= 900000 && $i.length <= 1"
+          }
+        }
+      },
+      "likes": {
+        ".read": true,
+        "$id": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && root.child('clips/list/' + $id).exists()",
+            ".validate": "newData.val() === true"
+          }
+        }
+      },
+      "reports": {
+        ".read": "auth != null && auth.token.email === 'w_dev@players.brickverse.app'",
+        "$id": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['t']) && newData.child('t').isNumber()"
+          }
+        }
+      }
     }
   }
 }

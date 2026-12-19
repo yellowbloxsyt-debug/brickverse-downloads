@@ -19,8 +19,8 @@ rep("VR only \\u2014 needs a headset (computers and phones can't play it)</optio
 rep('this.meta.vr=Kn("#gs-vr",h).value,', 'this.meta.vr=Kn("#gs-vr",h).value,window.__bvReadLabels&&(this.meta.labels=window.__bvReadLabels(h,this.meta)),')
 # publish + list carry the labels
 rep('let h={vr:["optional","required"].includes(e.vr)?e.vr:"off",',
-    'let h={vr:["optional","required"].includes(e.vr)?e.vr:"off",remix:!!e.remix,remixOf:window.__bvCleanRemixOf?window.__bvCleanRemixOf(e.remixOf):null,labels:e.labels&&window.__bvCleanLabels?window.__bvCleanLabels(Object.assign({},e.labels,{shop:!!(t&&t.meta&&t.meta.products&&t.meta.products.length)})):null,')
-rep('vr:o.vr||"off",badges:', 'vr:o.vr||"off",labels:o.labels||null,remix:!!o.remix,remixOf:o.remixOf||null,badges:')
+    'let h={vr:["optional","required"].includes(e.vr)?e.vr:"off",icon:window.__bvCleanIcon?window.__bvCleanIcon(e.icon):null,remix:!!e.remix,remixOf:window.__bvCleanRemixOf?window.__bvCleanRemixOf(e.remixOf):null,labels:e.labels&&window.__bvCleanLabels?window.__bvCleanLabels(Object.assign({},e.labels,{shop:!!(t&&t.meta&&t.meta.products&&t.meta.products.length)})):null,')
+rep('vr:o.vr||"off",badges:', 'vr:o.vr||"off",labels:o.labels||null,remix:!!o.remix,remixOf:o.remixOf||null,icon:o.icon||null,badges:')
 # "What's in this game" on the details page
 rep('document.body.appendChild(i),this.gameBadges(t)', 'document.body.appendChild(i),window.__bvRateDetails&&window.__bvRateDetails(i,t,this),this.gameBadges(t)')
 # creators keep 90%: game shop purchases and catalog items
@@ -40,9 +40,11 @@ btn = ('${e("photo3d","Photo to 3D",t(\'<rect x="3" y="7" width="18" height="13"
 s = s[:m.start()] + btn + s[m.start():]
 rep('case"images":return this.runtime?void 0:iet(this);',
     'case"images":return this.runtime?void 0:iet(this);case"photo3d":return this.runtime?void 0:window.__bvPhoto3D(this,{V3:ye,C3:gn});')
-rep('meta:{name:t.name,description:t.description,genre:t.genre,published:t.published,banner:bi.banner(e)}', 'meta:{name:t.name,description:t.description,genre:t.genre,published:t.published,banner:bi.banner(e),labels:t.labels,remix:t.remix,remixOf:t.remixOf}')
+rep('meta:{name:t.name,description:t.description,genre:t.genre,published:t.published,banner:bi.banner(e)}', 'meta:{name:t.name,description:t.description,genre:t.genre,published:t.published,banner:bi.banner(e),labels:t.labels,remix:t.remix,remixOf:t.remixOf,icon:t.icon}')
+rep('return e5||(e5=n.createGain(),e5.gain.value=G6,e5.connect(n.destination)),e5}', 'return e5||(e5=n.createGain(),e5.gain.value=G6,e5.connect(n.destination),window.__bvAudio={ctx:n,master:e5}),e5}')
+rep('obby:"\\u{1F3C1}",platformer2d:"\\u{1F344}"}[i.id]}', 'obby:"\\u{1F3C1}",platformer2d:"\\u{1F344}",vr:"\\u{1F97D}"}[i.id]||"\\u2728"}')
 # version
-rep('window.BV_VERSION="1.18.0"', 'window.BV_VERSION="1.20.0"')
+rep('window.BV_VERSION="1.18.0"', 'window.BV_VERSION="1.21.0"')
 # styles + add-on script
 css = open('addon.css', encoding='utf-8').read()
 i = s.find('</style>'); s = s[:i] + css + s[i:]
